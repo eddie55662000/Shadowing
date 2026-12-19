@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadowing</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F7F5,#121413);--card:light-dark(#fff,#1C1F1E);--line:light-dark(#E6E6E2,#2C302E);--ink:light-dark(#1A1A1A,#EDEDEA);--mute:light-dark(#5C5C5C,#A3A39E);--acc:#0F766E;--acc2:light-dark(#D7EFEA,#173B37);--hard:light-dark(#FDE7DC,#3D2219);--hardink:light-dark(#9A3412,#F4A57F);--star:#F59E0B;--starbg:light-dark(#FFFBEB,#2A2414)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 96px}
+h1{font-size:28px;line-height:1.1;margin:4px 0 16px}
+h2{font-size:20px;margin:0 0 8px}
+button{font:inherit;cursor:pointer;color:inherit}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{resize:vertical}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
+.btn.on{background:var(--acc2);border-color:var(--acc)}
+.pri{min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:14px}
+.link{border:0;background:none;padding:0;color:var(--acc);min-height:44px}
+.mute{color:var(--mute);font-size:13px}
+.line{display:flex;align-items:stretch;padding:0;overflow:hidden}
+.line.starred{background:var(--starbg)}
+.line.cur{outline:2px solid var(--acc)}
+.line .txt{flex:1;text-align:left;border:0;background:none;padding:12px}
+.star{width:52px;border:0;background:none;color:var(--mute)}
+.starred .star{color:var(--star)}
+.note{font-size:13px;color:var(--acc);display:block;margin-top:4px}
+.big{font-size:19px;line-height:1.45;font-weight:500}
+#player{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin-bottom:12px}
+#player iframe{position:absolute;inset:0;width:100%;height:100%}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;min-height:50px;border:0;background:none;color:var(--mute);font-weight:500}
+nav button.on{color:var(--acc);font-weight:700}
+.stats{display:flex;gap:10px}.stats .card{flex:1}
+.stats b{font-size:26px;display:block;color:var(--acc)}
+.rate .btn{border:0;font-weight:600}
+.r-hard{background:var(--hard)!important;color:var(--hardink)}.r-easy{background:var(--acc2)!important}
+.hid{display:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<div id="ph" class="hid"></div>
+<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div></div></div>
+<section id="v-today"></section>
+<section id="v-library" class="hid"></section>
+<section id="v-add" class="hid">
+  <h1>Add material</h1>
+  <form id="addForm">
+    <label for="aLink">YouTube link</label>
+    <input id="aLink" type="url" placeholder="https://youtu.be/..." required>
+    <label for="aTitle">Title (optional)</label>
+    <input id="aTitle" placeholder="e.g. Weekend vlog, London">
+    <label for="aSubs">Subtitles</label>
+    <textarea id="aSubs" rows="7" placeholder="On YouTube, tap ... under the video, then Show transcript. Copy it and paste here."></textarea>
+    <p class="mute">Each subtitle line becomes one sentence to practise. You can also add or replace subtitles later.</p>
+    <button class="pri" type="submit">Save material</button>
+  </form>
+  <div class="card" style="margin-top:24px">
+    <b>Backup</b>
+    <p class="mute">Your materials are saved in this browser. Copy a backup now and then, and paste it here to restore on another device.</p>
+    <div class="row"><button class="btn" id="bCopy" type="button">Copy backup</button><button class="btn" id="bRestore" type="button">Restore</button></div>
+    <textarea id="bText" rows="3" class="hid" style="margin-top:8px" placeholder="Paste backup here, then tap Restore again"></textarea>
+    <p class="mute" id="bMsg"></p>
+  </div>
+</section>
+<section id="v-material" class="hid"></section>
+<section id="v-practice" class="hid"></section>
+</main>
+<nav>
+  <button data-go="today">Today</button>
+  <button data-go="library">Library</button>
+  <button data-go="add">+ Add</button>
+</nav>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+const KEY='shadowing.v1';
+let db={materials:[]};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{t=Math.max(0,Math.floor(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const STAR='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+const STAR0='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+
+function ytId(u){const m=String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);return m?m[1]:null}
+function parseSubs(txt){
+  const toSec=s=>s.split(':').reduce((a,b)=>a*60+(+b),0);
+  const lines=String(txt).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const out=[];let cur=null;
+  for(const l of lines){
+    if(/^\d+ (seconds?|minutes?|hours?)/i.test(l))continue;
+    const m=l.match(/^((?:\d+:)?\d{1,2}:\d{2})(?:\s+(.*))?$/);
+    if(m){cur={start:toSec(m[1]),text:m[2]||''};out.push(cur)}
+    else if(cur){cur.text+=(cur.text?' ':'')+l}
+  }
+  const res=out.filter(x=>x.text);
+  res.forEach((x,i)=>x.end=res[i+1]?Math.max(res[i+1].start,x.start+1):x.start+6);
+  return res.map(x=>({start:x.start,end:x.end,text:x.text,star:false,note:'',level:0,due:''}));
+}
+
+let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,timer=null,rec=null,recUrl=null;
+
+function show(v){view=v;
+  for(const s of['today','library','add','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice')&&b.dataset.go==='library'));
+  const vid=v==='material'||v==='practice';
+  $('playerWrap').classList.toggle('hid',!vid);$('ph').classList.toggle('hid',!vid);
+  if(!vid){try{player&&player.pauseVideo()}catch(e){}}
+  window.scrollTo(0,0);
+}
+function render(){
+  if(view==='today')renderToday();if(view==='library')renderLib();if(view==='material')renderMat();if(view==='practice')renderPrac();
+}
+function dueLines(){
+  const t=today(),out=[];
+  db.materials.forEach(m=>m.lines.forEach((l,i)=>{if((l.star||l.level===1)&&l.due!==t)out.push({m,i,l})}));
+  return out;
+}
+function renderToday(){
+  const d=dueLines();
+  const streak=db.streak||0;
+  $('v-today').innerHTML=`<p class="mute">${esc(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}))}</p><h1>Today</h1>
+  <div class="stats"><div class="card"><b>${streak}</b><span class="mute">day streak</span></div><div class="card"><b>${d.length}</b><span class="mute">lines to review</span></div></div>
+  ${d.length?`<button class="pri" id="t1">Practise 1 line</button>`:db.materials.length?`<p class="mute">Nothing due. Star a sentence or mark it Hard and it shows up here.</p>`:`<p>Start by adding a YouTube video.</p><button class="pri" data-go="add">Add your first video</button>`}
+  <h2 style="margin-top:20px">${d.length?'To review':''}</h2>
+  ${d.slice(0,30).map((x,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-due="${k}"><span class="mute">${esc(x.m.title)} · ${fmt(x.l.start)}${x.l.star?' · ★':''}${x.l.level===1?' · Hard':''}</span><br>${esc(x.l.text)}</button>`).join('')}`;
+  const go=x=>{mat=x.m;idx=x.i;show('practice');renderPrac()};
+  $('t1')&&($('t1').onclick=()=>go(d[0]));
+  $('v-today').querySelectorAll('[data-due]').forEach(b=>b.onclick=()=>go(d[+b.dataset.due]));
+}
+function renderLib(){
+  $('v-library').innerHTML=`<h1>Library</h1>${db.materials.length?'':'<p class="mute">No videos yet.</p>'}
+  ${db.materials.map((m,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-m="${k}"><b>${esc(m.title)}</b><br><span class="mute">${m.lines.length} sentences · ${m.lines.filter(l=>l.star).length} starred</span></button>`).join('')}`;
+  $('v-library').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mat=db.materials[+b.dataset.m];show('material');renderMat()});
+}
+function renderMat(){
+  if(!mat)return show('library');
+  $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2>`;
+  $('v-material').innerHTML=`
+  <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><span class="mute" style="text-align:right">Tap a line to shadow it</span></div>
+  ${mat.lines.length?'':`<p class="mute">No subtitles yet. Paste them below.</p>`}
+  <div style="margin-top:8px">${mat.lines.map((l,i)=>`<div class="card line${l.star?' starred':''}"><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?`<span class="note">Note: ${esc(l.note)}</span>`:''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`).join('')}</div>
+  <details class="card" style="margin-top:16px"><summary>Edit subtitles or delete video</summary>
+  <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
+  <button class="pri" id="eSave">Replace subtitles</button>
+  <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`;
+  show('material');loadVideo(mat.id);
+  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;show('practice');renderPrac()});
+  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
+  $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
+  let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
+}
+function renderPrac(){
+  if(!mat||!mat.lines[idx])return show('library');
+  const l=mat.lines[idx];
+  $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
+  $('v-practice').innerHTML=`
+  <div class="card line${l.star?' starred':''}"><div class="txt big">${esc(l.text)}<br><span class="mute">${fmt(l.start)} to ${fmt(l.end)}</span></div><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  <div class="row"><button class="btn${loop?' on':''}" id="pLoop">Loop</button><button class="btn${rate<1?' on':''}" id="pRate">0.75×</button><button class="btn${turn?' on':''}" id="pTurn">My turn</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="pPlay">Play line</button><button class="btn" id="pRec">${rec?'Stop':'Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}>Play mine</button></div>
+  <p class="mute" id="pMsg"></p>
+  <label for="pNote">Note for this line (optional)</label><textarea id="pNote" rows="2" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>
+  <label>How did it go?</label><div class="row rate"><button class="btn r-hard" data-r="1">Hard</button><button class="btn" data-r="2">OK</button><button class="btn r-easy" data-r="3">Easy</button></div>`;
+  show('practice');loadVideo(mat.id,()=>playLine());
+  $('pBack').onclick=()=>{stop();show('material');renderMat()};
+  $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
+  $('pNote').oninput=e=>{l.note=e.target.value;save()};
+  $('pLoop').onclick=()=>{loop=!loop;turn=turn&&!loop;renderPrac()};
+  $('pTurn').onclick=()=>{turn=!turn;loop=loop&&!turn;renderPrac()};
+  $('pRate').onclick=()=>{rate=rate<1?1:0.75;try{player.setPlaybackRate(rate)}catch(e){}renderPrac()};
+  $('pPlay').onclick=()=>playLine();
+  $('pPrev').onclick=()=>{idx--;recUrl=null;renderPrac()};
+  $('pNext').onclick=()=>{idx++;recUrl=null;renderPrac()};
+  $('pRec').onclick=toggleRec;
+  $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
+  $('v-practice').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
+    const r=+b.dataset.r;l.level=r;l.due=today();
+    if(db.last!==today()){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();db.streak=db.last===yd?(db.streak||0)+1:1;db.last=today()}
+    save();
+    if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac()}else{stop();show('material');renderMat()}
+  });
+}
+async function toggleRec(){
+  const msg=$('pMsg');
+  if(rec){rec.stop();return}
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ch=[];rec=new MediaRecorder(s);
+    rec.ondataavailable=e=>ch.push(e.data);
+    rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());recUrl=URL.createObjectURL(new Blob(ch,{type:rec.mimeType}));rec=null;renderPrac();$('pMsg').textContent='Recorded. Tap Play line, then Play mine to compare.'};
+    try{player.pauseVideo()}catch(e){}
+    rec.start();renderPrac();$('pMsg').textContent='Recording... say the line, then tap Stop.';
+  }catch(e){msg.textContent='Microphone not available here. Allow mic access in your browser settings.'}
+}
+function stop(){clearInterval(timer);timer=null;try{player.pauseVideo()}catch(e){}}
+function playLine(){
+  if(!player||!ready||!mat)return;const l=mat.lines[idx];if(!l)return;
+  clearInterval(timer);
+  try{player.setPlaybackRate(rate);player.seekTo(l.start,true);player.playVideo()}catch(e){}
+  timer=setInterval(()=>{let t=0;try{t=player.getCurrentTime()}catch(e){}
+    if(t>=l.end){
+      if(loop){player.seekTo(l.start,true)}
+      else if(turn){player.pauseVideo();clearInterval(timer);const m=$('pMsg');if(m)m.textContent='Your turn: say it now.';setTimeout(()=>{if(view==='practice'&&mat.lines[idx]===l){if(m)m.textContent='';playLine()}},(l.end-l.start)/rate*1000+1200)}
+      else{player.pauseVideo();clearInterval(timer)}
+    }},150);
+}
+let pendingCb=null,curVid=null;
+function loadVideo(id,cb){
+  if(!window.YT||!YT.Player){pendingCb=()=>loadVideo(id,cb);return}
+  if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{onReady:()=>{ready=true;cb&&cb()}}});return}
+  if(curVid!==id){curVid=id;player.cueVideoById(id)}
+  cb&&ready&&cb();
+}
+window.onYouTubeIframeAPIReady=()=>{pendingCb&&pendingCb();pendingCb=null};
+
+$('addForm').onsubmit=async e=>{e.preventDefault();
+  const id=ytId($('aLink').value);if(!id){$('aLink').setCustomValidity('That doesn\u2019t look like a YouTube link');$('aLink').reportValidity();return}
+  let title=$('aTitle').value.trim();
+  if(!title){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();title=j.title||''}catch(err){}}
+  const m={id,title:title||'YouTube video '+id,lines:parseSubs($('aSubs').value),added:Date.now()};
+  db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
+};
+$('aLink').oninput=e=>e.target.setCustomValidity('');
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));$('bMsg').textContent='Backup copied. Paste it into Notes to keep it.'}catch(e){$('bText').classList.remove('hid');$('bText').value=JSON.stringify(db);$('bMsg').textContent='Copy the text above.'}};
+$('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t.value.trim()){t.classList.remove('hid');t.value='';t.focus();return}
+  try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
+show('today');renderToday();
+}
+</script>
+</body>
+</html>
