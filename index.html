@@ -140,6 +140,7 @@ async function gemini(id){
   }
   throw new Error('No Gemini model available: '+last);
 }
+let lastErr='';
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,timer=null,rec=null,recUrl=null;
 
 function show(v){view=v;
@@ -180,7 +181,7 @@ function renderMat(){
   $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2>`;
   $('v-material').innerHTML=`
   <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><span class="mute" style="text-align:right">Tap a line to shadow it</span></div>
-  ${mat.lines.length?'':`<p class="mute">No subtitles yet. Paste them below.</p>`}
+  ${mat.lines.length?'':`<p class="card" style="color:var(--hardink)">${esc(lastErr||'No subtitles yet. Use the button below to write them with Gemini, or paste a transcript.')}</p>`}
   <div style="margin-top:8px">${mat.lines.map((l,i)=>`<div class="card line${l.star?' starred':''}"><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?`<span class="note">Note: ${esc(l.note)}</span>`:''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`).join('')}</div>
   <details class="card" style="margin-top:16px" ${mat.lines.length?'':'open'}><summary>Edit subtitles or delete video</summary>
   <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
@@ -269,9 +270,10 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   if(!title){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();title=j.title||''}catch(err){}}
   let lines=parseSubs($('aSubs').value);
   const btn=e.target.querySelector('button[type=submit]'),msg=$('aMsg');
+  lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key on the + Add page (bottom), or paste a transcript below.';
   if(!lines.length&&getKey()){
     btn.disabled=true;btn.textContent='Writing subtitles with Gemini...';msg.textContent='This can take up to a minute for longer videos.';
-    try{lines=await gemini(id)}catch(err){msg.textContent='Gemini could not do it: '+err.message+' You can paste subtitles later on the video page.'}
+    try{lines=await gemini(id);if(!lines.length)lastErr='Gemini returned no sentences.'}catch(err){lastErr='Gemini could not write subtitles: '+err.message}
     btn.disabled=false;btn.textContent='Save material';
   }
   const m={id,title:title||'YouTube video '+id,lines,added:Date.now()};
