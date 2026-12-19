@@ -60,11 +60,19 @@ nav button.on{color:var(--acc);font-weight:700}
     <label for="aTitle">Title (optional)</label>
     <input id="aTitle" placeholder="e.g. Weekend vlog, London">
     <label for="aSubs">Subtitles</label>
-    <textarea id="aSubs" rows="7" placeholder="On YouTube, tap ... under the video, then Show transcript. Copy it and paste here."></textarea>
-    <p class="mute">Each subtitle line becomes one sentence to practise. You can also add or replace subtitles later.</p>
+    <textarea id="aSubs" rows="7" placeholder="Leave empty to let Gemini write them. Or paste YouTube\u2019s Show transcript text."></textarea>
+    <p class="mute" id="aMsg">Each subtitle line becomes one sentence to practise.</p>
     <button class="pri" type="submit">Save material</button>
   </form>
   <div class="card" style="margin-top:24px">
+    <b>Auto subtitles (Gemini)</b>
+    <p class="mute">Paste your Gemini API key once. It stays on this device only. With it, leave Subtitles empty and the app writes them for you (public videos only).</p>
+    <label for="gKey">Gemini API key</label>
+    <input id="gKey" type="password" autocomplete="off" placeholder="Paste key here">
+    <div class="row" style="margin-top:8px"><button class="btn" id="gSave" type="button">Save key</button><button class="btn" id="gClear" type="button">Remove key</button></div>
+    <p class="mute" id="gMsg"></p>
+  </div>
+  <div class="card">
     <b>Backup</b>
     <p class="mute">Your materials are saved in this browser. Copy a backup now and then, and paste it here to restore on another device.</p>
     <div class="row"><button class="btn" id="bCopy" type="button">Copy backup</button><button class="btn" id="bRestore" type="button">Restore</button></div>
@@ -110,6 +118,28 @@ function parseSubs(txt){
   return res.map(x=>({start:x.start,end:x.end,text:x.text,star:false,note:'',level:0,due:''}));
 }
 
+const KKEY='shadowing.gkey';
+const getKey=()=>{try{return localStorage.getItem(KKEY)||''}catch(e){return''}};
+const MODELS=['gemini-flash-latest','gemini-helium','gemini-2.5-flash'];
+async function gemini(id){
+  const key=getKey();if(!key)throw new Error('No Gemini key saved yet.');
+  const prompt='Transcribe all speech in this video in its original language. Split it into short, natural spoken sentences or phrases (about 2 to 8 seconds each), in order, with exact start and end times in seconds. Return only JSON: an array of {"start": number, "end": number, "text": string}.';
+  const body={contents:[{parts:[{text:prompt},{file_data:{file_uri:'https://www.youtube.com/watch?v='+id}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}};
+  let last='';
+  for(const m of MODELS){
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===404){last=j.error?.message||'model not found';continue}
+    if(!r.ok)throw new Error(j.error?.message||('Gemini error '+r.status));
+    const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    let arr=JSON.parse(t.replace(/^```(json)?|```$/g,'').trim());
+    if(!Array.isArray(arr))arr=arr.sentences||arr.lines||[];
+    const toS=v=>typeof v==='number'?v:String(v).includes(':')?String(v).split(':').reduce((a,b)=>a*60+(+b),0):parseFloat(v);
+    return arr.map(x=>({start:toS(x.start),end:toS(x.end),text:String(x.text||'').trim()})).filter(x=>x.text&&isFinite(x.start)).sort((a,b)=>a.start-b.start)
+      .map((x,i,a)=>({start:x.start,end:isFinite(x.end)&&x.end>x.start?x.end:(a[i+1]?.start??x.start+4),text:x.text,star:false,note:'',level:0,due:''}));
+  }
+  throw new Error('No Gemini model available: '+last);
+}
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,timer=null,rec=null,recUrl=null;
 
 function show(v){view=v;
@@ -152,14 +182,19 @@ function renderMat(){
   <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><span class="mute" style="text-align:right">Tap a line to shadow it</span></div>
   ${mat.lines.length?'':`<p class="mute">No subtitles yet. Paste them below.</p>`}
   <div style="margin-top:8px">${mat.lines.map((l,i)=>`<div class="card line${l.star?' starred':''}"><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?`<span class="note">Note: ${esc(l.note)}</span>`:''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`).join('')}</div>
-  <details class="card" style="margin-top:16px"><summary>Edit subtitles or delete video</summary>
+  <details class="card" style="margin-top:16px" ${mat.lines.length?'':'open'}><summary>Edit subtitles or delete video</summary>
   <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
   <button class="pri" id="eSave">Replace subtitles</button>
+  <button class="btn" id="eGem" style="margin-top:12px;width:100%">Write subtitles with Gemini</button><p class="mute" id="eMsg"></p>
   <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`;
   show('material');loadVideo(mat.id);
   $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;show('practice');renderPrac()});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
+  $('eGem').onclick=async e=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key on the + Add page first.';return}
+    e.target.disabled=true;e.target.textContent='Working...';
+    try{const n=await gemini(mat.id);if(n.length){mat.lines=n;save();renderMat();return}$('eMsg').textContent='No speech found.'}catch(err){$('eMsg').textContent=err.message}
+    e.target.disabled=false;e.target.textContent='Write subtitles with Gemini'};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
 function renderPrac(){
@@ -167,7 +202,8 @@ function renderPrac(){
   const l=mat.lines[idx];
   $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
   $('v-practice').innerHTML=`
-  <div class="card line${l.star?' starred':''}"><div class="txt big">${esc(l.text)}<br><span class="mute">${fmt(l.start)} to ${fmt(l.end)}</span></div><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  <div class="card line${l.star?' starred':''}"><div class="txt big">${esc(l.text)}<br><span class="mute">${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</span></div><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  <div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button><span class="mute" style="flex:none">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div>
   <div class="row"><button class="btn${loop?' on':''}" id="pLoop">Loop</button><button class="btn${rate<1?' on':''}" id="pRate">0.75×</button><button class="btn${turn?' on':''}" id="pTurn">My turn</button></div>
   <div class="row" style="margin-top:8px"><button class="btn" id="pPlay">Play line</button><button class="btn" id="pRec">${rec?'Stop':'Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}>Play mine</button></div>
   <p class="mute" id="pMsg"></p>
@@ -185,6 +221,7 @@ function renderPrac(){
   $('pPrev').onclick=()=>{idx--;recUrl=null;renderPrac()};
   $('pNext').onclick=()=>{idx++;recUrl=null;renderPrac()};
   $('pRec').onclick=toggleRec;
+  $('v-practice').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.n.split(',');if(k==='s')l.start=Math.max(0,Math.min(l.end-0.5,+(l.start+ +d).toFixed(1)));else l.end=Math.max(l.start+0.5,+(l.end+ +d).toFixed(1));save();renderPrac()});
   $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
   $('v-practice').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
     const r=+b.dataset.r;l.level=r;l.due=today();
@@ -230,9 +267,19 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   const id=ytId($('aLink').value);if(!id){$('aLink').setCustomValidity('That doesn\u2019t look like a YouTube link');$('aLink').reportValidity();return}
   let title=$('aTitle').value.trim();
   if(!title){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();title=j.title||''}catch(err){}}
-  const m={id,title:title||'YouTube video '+id,lines:parseSubs($('aSubs').value),added:Date.now()};
+  let lines=parseSubs($('aSubs').value);
+  const btn=e.target.querySelector('button[type=submit]'),msg=$('aMsg');
+  if(!lines.length&&getKey()){
+    btn.disabled=true;btn.textContent='Writing subtitles with Gemini...';msg.textContent='This can take up to a minute for longer videos.';
+    try{lines=await gemini(id)}catch(err){msg.textContent='Gemini could not do it: '+err.message+' You can paste subtitles later on the video page.'}
+    btn.disabled=false;btn.textContent='Save material';
+  }
+  const m={id,title:title||'YouTube video '+id,lines,added:Date.now()};
   db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
 };
+$('gKey').value=getKey()?'••••••••':'';
+$('gSave').onclick=()=>{const v=$('gKey').value.trim();if(!v||v.startsWith('••')){$('gMsg').textContent='Paste a key first.';return}try{localStorage.setItem(KKEY,v);$('gKey').value='••••••••';$('gMsg').textContent='Key saved on this device.'}catch(e){$('gMsg').textContent='Could not save on this browser.'}};
+$('gClear').onclick=()=>{try{localStorage.removeItem(KKEY)}catch(e){}$('gKey').value='';$('gMsg').textContent='Key removed.'};
 $('aLink').oninput=e=>e.target.setCustomValidity('');
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(db));$('bMsg').textContent='Backup copied. Paste it into Notes to keep it.'}catch(e){$('bText').classList.remove('hid');$('bText').value=JSON.stringify(db);$('bMsg').textContent='Copy the text above.'}};
 $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t.value.trim()){t.classList.remove('hid');t.value='';t.focus();return}
