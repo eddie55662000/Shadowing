@@ -84,6 +84,14 @@ nav button.on{color:var(--acc);font-weight:700}
     <p class="mute" id="gMsg"></p>
   </div>
   <div class="card">
+    <b>Sync between devices (GitHub)</b>
+    <p class="mute">Saves your materials to a private Gist on your GitHub account, so your phone and computer stay in step. Paste a GitHub token with Gist access on each device once. It stays on that device only.</p>
+    <label for="sTok">GitHub token</label>
+    <input id="sTok" type="password" autocomplete="off" placeholder="Paste token here">
+    <div class="row" style="margin-top:8px"><button class="btn" id="sSave" type="button">Save and sync</button><button class="btn" id="sNow" type="button">Sync now</button></div>
+    <p class="mute" id="sMsg"></p>
+  </div>
+  <div class="card">
     <b>Backup</b>
     <p class="mute">Your materials are saved in this browser. Copy a backup now and then, and paste it here to restore on another device.</p>
     <div class="row"><button class="btn" id="bCopy" type="button">Copy backup</button><button class="btn" id="bRestore" type="button">Restore</button></div>
@@ -106,7 +114,35 @@ nav button.on{color:var(--acc);font-weight:700}
 const KEY='shadowing.v1';
 let db={materials:[]};
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+let syncT=null;
+const save=(skipSync)=>{try{if(typeof mat!=='undefined'&&mat)mat.u=Date.now();localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}if(!skipSync){clearTimeout(syncT);syncT=setTimeout(()=>sync(),4000)}};
+const TKEY='shadowing.ghtoken',GKEY='shadowing.gist';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return''}};
+async function gh(path,opt={}){const r=await fetch('https://api.github.com'+path,{...opt,headers:{'Authorization':'Bearer '+ls(TKEY),'Accept':'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.message||'GitHub error')+' ('+r.status+')')}return r.json()}
+function merge(a,b){
+  const del={...(a.deleted||{}),...(b.deleted||{})};const by=new Map();
+  for(const m of[...(a.materials||[]),...(b.materials||[])]){const o=by.get(m.id);if(!o||(m.u||0)>(o.u||0))by.set(m.id,m)}
+  const mats=[...by.values()].filter(m=>!(del[m.id]&&del[m.id]>=(m.u||0))).sort((x,y)=>(y.added||0)-(x.added||0));
+  const pick=(a.last||'')>(b.last||'')?a:b;
+  return{materials:mats,deleted:del,streak:pick.streak||0,last:pick.last||''};
+}
+let syncing=false;
+async function sync(){
+  if(!ls(TKEY)||syncing)return;syncing=true;const msg=document.getElementById('sMsg');
+  try{
+    let id=ls(GKEY),remote={materials:[]};
+    if(!id){const list=await gh('/gists?per_page=100');const g=list.find(g=>g.files&&g.files['shadowing-data.json']);if(g){id=g.id;ls(GKEY,id)}}
+    if(id){const g=await gh('/gists/'+id);const f=g.files['shadowing-data.json'];if(f){const txt=f.truncated?await (await fetch(f.raw_url)).text():f.content;try{remote=JSON.parse(txt)}catch(e){}}}
+    const keep=mat&&mat.id;const merged=merge(db,remote);db.materials=merged.materials;db.deleted=merged.deleted;db.streak=merged.streak;db.last=merged.last;
+    if(keep)mat=db.materials.find(m=>m.id===keep)||mat;
+    const body=JSON.stringify({description:'Shadowing app data',files:{'shadowing-data.json':{content:JSON.stringify(db)}}});
+    if(id)await gh('/gists/'+id,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});ls(GKEY,g.id)}
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+    if(msg)msg.textContent='Synced at '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.';
+    if(view==='today')renderToday();if(view==='library')renderLib();
+  }catch(e){if(msg)msg.textContent='Sync failed: '+e.message}
+  syncing=false;
+}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>{t=Math.max(0,Math.floor(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
@@ -216,7 +252,7 @@ function renderMat(){
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
-  let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
+  let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
 function renderPrac(){
   if(!mat||!mat.lines[idx])return show('library');
@@ -298,7 +334,7 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   let lines=parseSubs($('aSubs').value);
   const btn=e.target.querySelector('button[type=submit]'),msg=$('aMsg');
   lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key in Settings, or paste a transcript below.';
-  const m={id,title:title||'YouTube video '+id,lines,added:Date.now()};
+  const m={id,title:title||'YouTube video '+id,lines,added:Date.now(),u:Date.now()};
   if(!lines.length&&getKey())runGemini(m);
   db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
 };
@@ -310,7 +346,7 @@ function importHash(){
   const h=location.hash;if(!h.startsWith('#import='))return false;
   try{const d=JSON.parse(decodeURIComponent(h.slice(8)));history.replaceState(null,'',location.pathname);
     const lines=Array.isArray(d.segs)&&d.segs.length?d.segs.map(x=>({start:x.s,end:x.e>x.s?x.e:x.s+3,text:x.t,star:false,note:'',level:0,due:''})):parseSubs(d.text);let m=db.materials.find(x=>x.id===d.id);
-    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now()};db.materials.unshift(m)}
+    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};db.materials.unshift(m)}
     lastErr=lines.length?'':'The transcript came in empty. Try again with Show transcript open.';
     save();mat=m;show('material');renderMat();return true}catch(e){return false}
 }
@@ -321,6 +357,11 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
+$('sTok').value=ls(TKEY)?'••••••••':'';
+$('sSave').onclick=()=>{const v=$('sTok').value.trim();if(v&&!v.startsWith('••')){ls(TKEY,v);$('sTok').value='••••••••'}if(!ls(TKEY)){$('sMsg').textContent='Paste a token first.';return}$('sMsg').textContent='Syncing...';sync()};
+$('sNow').onclick=()=>{if(!ls(TKEY)){$('sMsg').textContent='Save a token first.';return}$('sMsg').textContent='Syncing...';sync()};
+sync();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 }
 </script>
 </body>
