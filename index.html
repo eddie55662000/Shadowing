@@ -60,11 +60,14 @@ nav button.on{color:var(--acc);font-weight:700}
     <label for="aTitle">Title (optional)</label>
     <input id="aTitle" placeholder="e.g. Weekend vlog, London">
     <label for="aSubs">Subtitles</label>
-    <textarea id="aSubs" rows="7" placeholder="Leave empty to let Gemini write them. Or paste YouTube’s Show transcript text."></textarea>
+    <textarea id="aSubs" rows="7" placeholder="Tip: use the Shadow it bookmark (see Settings). Or leave empty to let Gemini write them, or paste YouTube’s Show transcript text."></textarea>
     <p class="mute" id="aMsg">Each subtitle line becomes one sentence to practise.</p>
     <button class="pri" type="submit">Save material</button>
   </form>
-  <div class="card" style="margin-top:24px">
+</section>
+<section id="v-settings" class="hid">
+  <h1>Settings</h1>
+  <div class="card">
     <b>One-click transcript (computer)</b>
     <p class="mute">Drag this button to your browser's bookmarks bar. Then on any YouTube video page, click it: it grabs the video's transcript and opens it here as a new material.</p>
     <a id="bm" class="btn" style="display:inline-flex;align-items:center;text-decoration:none;font-weight:600;color:var(--acc)">Shadow it</a> <button class="btn" id="bmCopy" type="button">Copy bookmark code</button>
@@ -95,6 +98,7 @@ nav button.on{color:var(--acc);font-weight:700}
   <button data-go="today">Today</button>
   <button data-go="library">Library</button>
   <button data-go="add">+ Add</button>
+  <button data-go="settings">Settings</button>
 </nav>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
@@ -160,7 +164,7 @@ function runGemini(m){
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,timer=null,rec=null,recUrl=null;
 
 function show(v){view=v;
-  for(const s of['today','library','add','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
+  for(const s of['today','library','add','settings','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice')&&b.dataset.go==='library'));
   const vid=v==='material'||v==='practice';
   $('playerWrap').classList.toggle('hid',!vid);$('ph').classList.toggle('hid',!vid);
@@ -211,7 +215,7 @@ function renderMat(){
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
-  $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key on the + Add page first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
+  $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
 function renderPrac(){
@@ -290,7 +294,7 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   if(!title){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();title=j.title||''}catch(err){}}
   let lines=parseSubs($('aSubs').value);
   const btn=e.target.querySelector('button[type=submit]'),msg=$('aMsg');
-  lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key on the + Add page (bottom), or paste a transcript below.';
+  lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key in Settings, or paste a transcript below.';
   const m={id,title:title||'YouTube video '+id,lines,added:Date.now()};
   if(!lines.length&&getKey())runGemini(m);
   db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
