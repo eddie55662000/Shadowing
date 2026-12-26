@@ -60,7 +60,7 @@ nav button.on{color:var(--acc);font-weight:700}
     <label for="aTitle">Title (optional)</label>
     <input id="aTitle" placeholder="e.g. Weekend vlog, London">
     <label for="aSubs">Subtitles</label>
-    <textarea id="aSubs" rows="7" placeholder="Leave empty to let Gemini write them. Or paste YouTube\u2019s Show transcript text."></textarea>
+    <textarea id="aSubs" rows="7" placeholder="Leave empty to let Gemini write them. Or paste YouTube’s Show transcript text."></textarea>
     <p class="mute" id="aMsg">Each subtitle line becomes one sentence to practise.</p>
     <button class="pri" type="submit">Save material</button>
   </form>
@@ -124,10 +124,12 @@ const MODELS=['gemini-flash-latest','gemini-helium','gemini-2.5-flash'];
 async function gemini(id){
   const key=getKey();if(!key)throw new Error('No Gemini key saved yet.');
   const prompt='Transcribe all speech in this video in its original language. Split it into short, natural spoken sentences or phrases (about 2 to 8 seconds each), in order, with exact start and end times in seconds. Return only JSON: an array of {"start": number, "end": number, "text": string}.';
-  const body={contents:[{parts:[{text:prompt},{file_data:{file_uri:'https://www.youtube.com/watch?v='+id}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}};
+  const body={contents:[{parts:[{text:prompt},{file_data:{file_uri:'https://www.youtube.com/watch?v='+id}}]}],generationConfig:{responseMimeType:'application/json',temperature:0,mediaResolution:'MEDIA_RESOLUTION_LOW'}};
   let last='';
   for(const m of MODELS){
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),300000);
+    let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}catch(e){clearTimeout(to);throw new Error(e.name==='AbortError'?'Took longer than 5 minutes. Try a shorter video (under about 15 minutes).':'Could not reach Gemini ('+e.message+').')}
+    clearTimeout(to);
     const j=await r.json().catch(()=>({}));
     if(r.status===404){last=j.error?.message||'model not found';continue}
     if(!r.ok)throw new Error(j.error?.message||('Gemini error '+r.status));
@@ -141,6 +143,12 @@ async function gemini(id){
   throw new Error('No Gemini model available: '+last);
 }
 let lastErr='';
+const jobs=new Map();
+function runGemini(m){
+  const job={t0:Date.now(),err:''};jobs.set(m,job);
+  const tick=setInterval(()=>{const el=document.getElementById('gProg');if(el&&mat===m)el.textContent='Gemini is listening to the video and writing subtitles... '+Math.round((Date.now()-job.t0)/1000)+'s. You can leave this page; it keeps going.'},1000);
+  gemini(m.id).then(n=>{if(n.length){m.lines=n;save()}else job.err='Gemini returned no sentences.'}).catch(e=>{job.err='Gemini could not write subtitles: '+e.message}).finally(()=>{clearInterval(tick);job.done=true;if(!m.lines.length)lastErr=job.err;jobs.delete(m);if(view==='material'&&mat===m)renderMat();if(view==='library')renderLib()});
+}
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,timer=null,rec=null,recUrl=null;
 
 function show(v){view=v;
@@ -173,7 +181,7 @@ function renderToday(){
 }
 function renderLib(){
   $('v-library').innerHTML=`<h1>Library</h1>${db.materials.length?'':'<p class="mute">No videos yet.</p>'}
-  ${db.materials.map((m,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-m="${k}"><b>${esc(m.title)}</b><br><span class="mute">${m.lines.length} sentences · ${m.lines.filter(l=>l.star).length} starred</span></button>`).join('')}`;
+  ${db.materials.map((m,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-m="${k}"><b>${esc(m.title)}</b><br><span class="mute">${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></button>`).join('')}`;
   $('v-library').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mat=db.materials[+b.dataset.m];show('material');renderMat()});
 }
 function renderMat(){
@@ -181,7 +189,7 @@ function renderMat(){
   $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2>`;
   $('v-material').innerHTML=`
   <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><span class="mute" style="text-align:right">Tap a line to shadow it</span></div>
-  ${mat.lines.length?'':`<p class="card" style="color:var(--hardink)">${esc(lastErr||'No subtitles yet. Use the button below to write them with Gemini, or paste a transcript.')}</p>`}
+  ${jobs.has(mat)?`<p class="card" id="gProg">Gemini is listening to the video and writing subtitles...</p>`:mat.lines.length?'':`<p class="card" style="color:var(--hardink)">${esc(lastErr||'No subtitles yet. Use the button below to write them with Gemini, or paste a transcript.')}</p>`}
   <div style="margin-top:8px">${mat.lines.map((l,i)=>`<div class="card line${l.star?' starred':''}"><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?`<span class="note">Note: ${esc(l.note)}</span>`:''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`).join('')}</div>
   <details class="card" style="margin-top:16px" ${mat.lines.length?'':'open'}><summary>Edit subtitles or delete video</summary>
   <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
@@ -192,10 +200,7 @@ function renderMat(){
   $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;show('practice');renderPrac()});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
-  $('eGem').onclick=async e=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key on the + Add page first.';return}
-    e.target.disabled=true;e.target.textContent='Working...';
-    try{const n=await gemini(mat.id);if(n.length){mat.lines=n;save();renderMat();return}$('eMsg').textContent='No speech found.'}catch(err){$('eMsg').textContent=err.message}
-    e.target.disabled=false;e.target.textContent='Write subtitles with Gemini'};
+  $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key on the + Add page first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
 function renderPrac(){
@@ -271,12 +276,8 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   let lines=parseSubs($('aSubs').value);
   const btn=e.target.querySelector('button[type=submit]'),msg=$('aMsg');
   lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key on the + Add page (bottom), or paste a transcript below.';
-  if(!lines.length&&getKey()){
-    btn.disabled=true;btn.textContent='Writing subtitles with Gemini...';msg.textContent='This can take up to a minute for longer videos.';
-    try{lines=await gemini(id);if(!lines.length)lastErr='Gemini returned no sentences.'}catch(err){lastErr='Gemini could not write subtitles: '+err.message}
-    btn.disabled=false;btn.textContent='Save material';
-  }
   const m={id,title:title||'YouTube video '+id,lines,added:Date.now()};
+  if(!lines.length&&getKey())runGemini(m);
   db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
 };
 $('gKey').value=getKey()?'••••••••':'';
