@@ -254,10 +254,11 @@ async function toggleRec(){
     rec.start();renderPrac();$('pMsg').textContent='Recording... say the line, then tap Stop.';
   }catch(e){msg.textContent='Microphone not available here. Allow mic access in your browser settings.'}
 }
-function stop(){clearInterval(timer);timer=null;try{player.pauseVideo()}catch(e){}}
+function stop(){clearInterval(timer);timer=null;want=null;try{player.pauseVideo()}catch(e){}}
 function playLine(){
   if(!player||!ready||!mat)return;const l=mat.lines[idx];if(!l)return;
   clearInterval(timer);
+  want=l;
   try{player.setPlaybackRate(rate);player.seekTo(l.start,true);player.playVideo()}catch(e){}
   timer=setInterval(()=>{let t=0;try{t=player.getCurrentTime()}catch(e){}
     if(t>=l.end){
@@ -266,12 +267,15 @@ function playLine(){
       else{player.pauseVideo();clearInterval(timer)}
     }},150);
 }
-let pendingCb=null,curVid=null;
+let pendingCb=null,curVid=null,afterReady=null,want=null;
 function loadVideo(id,cb){
   if(!window.YT||!YT.Player){pendingCb=()=>loadVideo(id,cb);return}
-  if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{onReady:()=>{ready=true;cb&&cb()}}});return}
+  afterReady=cb||null;
+  if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{
+    onReady:()=>{ready=true;const f=afterReady;afterReady=null;f&&f()},
+    onStateChange:e=>{if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
   if(curVid!==id){curVid=id;player.cueVideoById(id)}
-  cb&&ready&&cb();
+  if(ready){afterReady=null;cb&&cb()}
 }
 window.onYouTubeIframeAPIReady=()=>{pendingCb&&pendingCb();pendingCb=null};
 
