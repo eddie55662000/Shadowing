@@ -202,13 +202,13 @@ function runGemini(m){
 }
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
-function show(v){view=v;
+function show(v){const changed=view!==v;view=v;
   for(const s of['today','library','add','settings','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice')&&b.dataset.go==='library'));
   const vid=v==='material'||v==='practice';
   $('playerWrap').classList.toggle('hid',!vid);$('ph').classList.toggle('hid',!vid);
   if(!vid){try{player&&player.pauseVideo()}catch(e){}}
-  window.scrollTo(0,0);
+  if(changed)window.scrollTo(0,0);
 }
 function render(){
   if(view==='today')renderToday();if(view==='library')renderLib();if(view==='material')renderMat();if(view==='practice')renderPrac();
@@ -226,7 +226,7 @@ function renderToday(){
   ${d.length?`<button class="pri" id="t1">Practise 1 line</button>`:db.materials.length?`<p class="mute">Nothing due. Star a sentence or mark it Hard and it shows up here.</p>`:`<p>Start by adding a YouTube video.</p><button class="pri" data-go="add">Add your first video</button>`}
   <h2 style="margin-top:20px">${d.length?'To review':''}</h2>
   ${d.slice(0,30).map((x,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-due="${k}"><span class="mute">${esc(x.m.title)} · ${fmt(x.l.start)}${x.l.star?' · ★':''}${x.l.level===1?' · Hard':''}</span><br>${esc(x.l.text)}</button>`).join('')}`;
-  const go=x=>{mat=x.m;idx=x.i;show('practice');renderPrac()};
+  const go=x=>{mat=x.m;idx=x.i;show('practice');renderPrac(true)};
   $('t1')&&($('t1').onclick=()=>go(d[0]));
   $('v-today').querySelectorAll('[data-due]').forEach(b=>b.onclick=()=>go(d[+b.dataset.due]));
 }
@@ -250,14 +250,14 @@ function renderMat(){
   <button class="btn" id="eGem" style="margin-top:12px;width:100%">Write subtitles with Gemini</button><p class="mute" id="eMsg"></p>
   <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`;
   show('material');loadVideo(mat.id);
-  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;revealed=false;show('practice');renderPrac()});
+  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;revealed=false;show('practice');renderPrac(true)});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
-function renderPrac(){
+function renderPrac(play){
   if(!mat||!mat.lines[idx])return show('library');
   const l=mat.lines[idx];
   $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
@@ -272,7 +272,7 @@ function renderPrac(){
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Edit timing for this line" style="border:0;background:none;padding:0;min-width:44px;min-height:44px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
   <p class="mute" id="pMsg"></p>
   <label>How did it go?</label><div class="row rate"><button class="btn r-hard" data-r="1">Hard</button><button class="btn" data-r="2">OK</button><button class="btn r-easy" data-r="3">Easy</button></div>`;
-  show('practice');loadVideo(mat.id,()=>playLine());
+  show('practice');loadVideo(mat.id,play?()=>playLine():null);
   $('pBack').onclick=()=>{stop();show('material');renderMat()};
   $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
@@ -280,12 +280,12 @@ function renderPrac(){
   $('pNoteBtn')&&($('pNoteBtn').onclick=openN);
   $('pNoteShow')&&($('pNoteShow').onclick=openN);
   $('pNoteDone')&&($('pNoteDone').onclick=()=>{editN=false;l.note=l.note.trim();save();renderPrac()});
-  $('pLoop').onclick=()=>{loop=!loop;turn=turn&&!loop;renderPrac()};
+  $('pLoop').onclick=()=>{loop=!loop;turn=turn&&!loop;if(loop){want=mat.lines[idx]}else{want=null;try{if(player&&ready){if(!timer)follow();player.playVideo()}}catch(e){}}renderPrac()};
   $('pTurn').onclick=()=>{turn=!turn;loop=loop&&!turn;renderPrac()};
   $('pRate').onclick=()=>{const R=[1,0.75,0.5,0.25];rate=R[(R.indexOf(rate)+1)%R.length];try{player.setPlaybackRate(rate)}catch(e){}renderPrac()};
   $('pPlay').onclick=()=>playLine();
-  $('pPrev').onclick=()=>{idx--;revealed=false;editT=false;editN=false;recUrl=null;renderPrac()};
-  $('pNext').onclick=()=>{idx++;revealed=false;editT=false;editN=false;recUrl=null;renderPrac()};
+  $('pPrev').onclick=()=>{idx--;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)};
+  $('pNext').onclick=()=>{idx++;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)};
   $('pRec').onclick=toggleRec;
   $('pHide').onclick=()=>{hideSub=!hideSub;revealed=false;try{localStorage.setItem('shadowing.hide',hideSub?'1':'0')}catch(e){}renderPrac()};
   $('pReveal')&&($('pReveal').onclick=()=>{revealed=true;renderPrac()});
@@ -296,7 +296,7 @@ function renderPrac(){
     const r=+b.dataset.r;l.level=r;l.due=today();
     if(db.last!==today()){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();db.streak=db.last===yd?(db.streak||0)+1:1;db.last=today()}
     save();
-    editN=false;editT=false;revealed=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac()}else{stop();show('material');renderMat()}
+    editN=false;editT=false;revealed=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac(true)}else{stop();show('material');renderMat()}
   });
 }
 async function toggleRec(){
@@ -317,12 +317,17 @@ function playLine(){
   clearInterval(timer);
   want=l;
   try{player.setPlaybackRate(rate);player.seekTo(l.start,true);player.playVideo()}catch(e){}
-  timer=setInterval(()=>{let t=0;try{t=player.getCurrentTime()}catch(e){}
-    if(t>=l.end){
-      if(loop){player.seekTo(l.start,true)}
-      else if(turn){player.pauseVideo();clearInterval(timer);const m=$('pMsg');if(m)m.textContent='Your turn: say it now.';setTimeout(()=>{if(view==='practice'&&mat.lines[idx]===l){if(m)m.textContent='';playLine()}},(l.end-l.start)/rate*1000+1200)}
-      else{player.pauseVideo();clearInterval(timer)}
-    }},150);
+  follow();
+}
+function follow(){
+  clearInterval(timer);
+  timer=setInterval(()=>{if(view!=='practice'||!mat)return;let t=0;try{t=player.getCurrentTime()}catch(e){}
+    const l=mat.lines[idx];if(!l)return;
+    if(loop){if(t>=l.end)player.seekTo(l.start,true);return}
+    if(turn){if(t>=l.end){player.pauseVideo();clearInterval(timer);timer=null;const m=$('pMsg');if(m)m.textContent='Your turn: say it now.';setTimeout(()=>{if(view==='practice'&&mat.lines[idx]===l){if(m)m.textContent='';playLine()}},(l.end-l.start)/rate*1000+1200)}return}
+    let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
+    if(j>=0&&j!==idx){idx=j;revealed=false;editT=false;editN=false;recUrl=null;want=null;renderPrac()}
+  },150);
 }
 let pendingCb=null,curVid=null,afterReady=null,want=null;
 function loadVideo(id,cb){
@@ -366,7 +371,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v16';
+const APPV='v17';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
