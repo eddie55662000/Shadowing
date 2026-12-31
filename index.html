@@ -229,7 +229,7 @@ function nextIv(l,g){let ef=l.ef||2.5,iv=l.iv||0;
   if(g===1){ef-=0.2;iv=0}
   else if(g===2){iv=Math.max(1,Math.round(iv*1.2));ef-=0.15}
   else if(g===3){iv=iv<1?1:iv<2?3:Math.round(iv*ef)}
-  else{iv=iv<1?4:Math.round(iv*ef*1.3);ef+=0.15}
+  else{const gd=iv<1?1:iv<2?3:Math.round(iv*ef);iv=Math.max(gd+1,iv<1?4:Math.round(iv*ef*1.3));ef+=0.15}
   return{iv,ef:Math.max(1.3,+ef.toFixed(2))}}
 function sched(l,g){const n=nextIv(l,g);l.iv=n.iv;l.ef=n.ef;l.sd=dk(Math.max(1,n.iv));l.rv=dk();l.level=g===1?1:g-1;l.due=today()}
 const inRev=l=>l.star||l.level===1;
@@ -422,7 +422,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v25';
+const APPV='v26';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
