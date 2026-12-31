@@ -200,7 +200,7 @@ function runGemini(m){
   const tick=setInterval(()=>{const el=document.getElementById('gProg');if(el&&mat===m)el.textContent='Gemini is listening to the video and writing subtitles... '+Math.round((Date.now()-job.t0)/1000)+'s. You can leave this page; it keeps going.'},1000);
   gemini(m.id).then(n=>{if(n.length){m.lines=n;save()}else job.err='Gemini returned no sentences.'}).catch(e=>{job.err='Gemini could not write subtitles: '+e.message}).finally(()=>{clearInterval(tick);job.done=true;if(!m.lines.length)lastErr=job.err;jobs.delete(m);if(view==='material'&&mat===m)renderMat();if(view==='library')renderLib()});
 }
-let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,timer=null,rec=null,recUrl=null;
+let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
 function show(v){view=v;
   for(const s of['today','library','add','settings','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
@@ -250,7 +250,7 @@ function renderMat(){
   <button class="btn" id="eGem" style="margin-top:12px;width:100%">Write subtitles with Gemini</button><p class="mute" id="eMsg"></p>
   <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`;
   show('material');loadVideo(mat.id);
-  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;show('practice');renderPrac()});
+  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;revealed=false;show('practice');renderPrac()});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
@@ -262,7 +262,7 @@ function renderPrac(){
   const l=mat.lines[idx];
   $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
   $('v-practice').innerHTML=`
-  <div class="card line${l.star?' starred':''}"><div class="txt big">${esc(l.text)}</div><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  <div class="card line${l.star?' starred':''}">${hideSub&&!revealed?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">Subtitle hidden. Tap to show</button>`:`<div class="txt big">${esc(l.text)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
   <div class="row" style="margin-bottom:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>
   ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" style="display:block;width:100%;text-align:left;color:var(--acc)"><span class="mute">Note</span><br>${esc(l.note)}</button>`:''}
   ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><button class="btn" id="pEditDone" style="width:100%;margin-top:8px">Done</button></div>`:''}
@@ -284,9 +284,11 @@ function renderPrac(){
   $('pTurn').onclick=()=>{turn=!turn;loop=loop&&!turn;renderPrac()};
   $('pRate').onclick=()=>{const R=[1,0.75,0.5,0.25];rate=R[(R.indexOf(rate)+1)%R.length];try{player.setPlaybackRate(rate)}catch(e){}renderPrac()};
   $('pPlay').onclick=()=>playLine();
-  $('pPrev').onclick=()=>{idx--;editT=false;editN=false;recUrl=null;renderPrac()};
-  $('pNext').onclick=()=>{idx++;editT=false;editN=false;recUrl=null;renderPrac()};
+  $('pPrev').onclick=()=>{idx--;revealed=false;editT=false;editN=false;recUrl=null;renderPrac()};
+  $('pNext').onclick=()=>{idx++;revealed=false;editT=false;editN=false;recUrl=null;renderPrac()};
   $('pRec').onclick=toggleRec;
+  $('pHide').onclick=()=>{hideSub=!hideSub;revealed=false;try{localStorage.setItem('shadowing.hide',hideSub?'1':'0')}catch(e){}renderPrac()};
+  $('pReveal')&&($('pReveal').onclick=()=>{revealed=true;renderPrac()});
   $('pEdit').onclick=()=>{editT=!editT;renderPrac()};$('pEditDone')&&($('pEditDone').onclick=()=>{editT=false;renderPrac()});
   $('v-practice').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.n.split(',');if(k==='s')l.start=Math.max(0,Math.min(l.end-0.5,+(l.start+ +d).toFixed(1)));else l.end=Math.max(l.start+0.5,+(l.end+ +d).toFixed(1));save();renderPrac()});
   $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
@@ -294,7 +296,7 @@ function renderPrac(){
     const r=+b.dataset.r;l.level=r;l.due=today();
     if(db.last!==today()){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();db.streak=db.last===yd?(db.streak||0)+1:1;db.last=today()}
     save();
-    editN=false;editT=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac()}else{stop();show('material');renderMat()}
+    editN=false;editT=false;revealed=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac()}else{stop();show('material');renderMat()}
   });
 }
 async function toggleRec(){
@@ -364,7 +366,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v15';
+const APPV='v16';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
