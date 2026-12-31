@@ -232,7 +232,7 @@ function renderToday(){
 }
 function renderLib(){
   $('v-library').innerHTML=`<h1>Library</h1>${db.materials.length?'':'<p class="mute">No videos yet.</p>'}
-  ${db.materials.map((m,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-m="${k}"><b>${esc(m.title)}</b><br><span class="mute">${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></button>`).join('')}`;
+  ${db.materials.map((m,k)=>`<button class="card" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left" data-m="${k}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/mqdefault.jpg" alt="" loading="lazy" style="width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000"><span style="min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(m.title)}</b><span class="mute">${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></span></button>`).join('')}`;
   $('v-library').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mat=db.materials[+b.dataset.m];show('material');renderMat()});
 }
 function renderMat(){
@@ -371,7 +371,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v17';
+const APPV='v18';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
