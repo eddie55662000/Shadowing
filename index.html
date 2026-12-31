@@ -26,6 +26,7 @@ label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
 .link{border:0;background:none;padding:0;color:var(--acc);min-height:44px}
 .mute{color:var(--mute);font-size:13px}
 .line{display:flex;align-items:stretch;padding:0;overflow:hidden}
+.line.now{border-color:var(--acc);background:var(--acc2);box-shadow:inset 4px 0 0 var(--acc)}
 .line.starred{background:var(--starbg)}
 .line.cur{outline:2px solid var(--acc)}
 .line .txt{flex:1;text-align:left;border:0;background:none;padding:12px}
@@ -311,6 +312,15 @@ async function toggleRec(){
     rec.start();renderPrac();$('pMsg').textContent='Recording... say the line, then tap Stop.';
   }catch(e){msg.textContent=e&&e.name==='NotAllowedError'?'The browser blocked the microphone. Click the icon at the left of the address bar, set Microphone to Allow, then reload.':e&&e.name==='NotFoundError'?'No microphone found on this device.':'Microphone not available: '+(e&&e.message||e)}
 }
+let matNow=-1;
+setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
+  let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
+  const els=$('v-material').querySelectorAll('.card.line');
+  if(j===matNow&&(j<0||els[j]&&els[j].classList.contains('now')))return;
+  els.forEach(e=>e.classList.remove('now'));matNow=j;
+  const el=els[j];if(!el)return;el.classList.add('now');
+  if(st===1){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
+},300);
 function stop(){clearInterval(timer);timer=null;want=null;try{player.pauseVideo()}catch(e){}}
 function playLine(){
   if(!player||!ready||!mat)return;const l=mat.lines[idx];if(!l)return;
@@ -371,7 +381,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v18';
+const APPV='v19';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
