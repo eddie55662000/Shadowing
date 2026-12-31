@@ -105,6 +105,7 @@ nav button.on{color:var(--acc);font-weight:700}
 </section>
 <section id="v-material" class="hid"></section>
 <section id="v-practice" class="hid"></section>
+<section id="v-review" class="hid"></section>
 </main>
 <nav>
   <button data-go="today">Today</button>
@@ -204,32 +205,75 @@ function runGemini(m){
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
 function show(v){const changed=view!==v;view=v;
-  for(const s of['today','library','add','settings','material','practice'])$('v-'+s).classList.toggle('hid',s!==v);
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice')&&b.dataset.go==='library'));
-  const vid=v==='material'||v==='practice';
+  for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice')&&b.dataset.go==='library'||v==='review'&&b.dataset.go==='today'));
+  const vid=v==='material'||v==='practice'||v==='review';
   $('playerWrap').classList.toggle('hid',!vid);$('ph').classList.toggle('hid',!vid);
   if(!vid){try{player&&player.pauseVideo()}catch(e){}}
   if(changed)window.scrollTo(0,0);
 }
 function render(){
-  if(view==='today')renderToday();if(view==='library')renderLib();if(view==='material')renderMat();if(view==='practice')renderPrac();
+  if(view==='today')renderToday();if(view==='library')renderLib();if(view==='material')renderMat();if(view==='practice')renderPrac();if(view==='review')renderRev();
 }
 function dueLines(){
   const t=today(),out=[];
   db.materials.forEach(m=>m.lines.forEach((l,i)=>{if((l.star||l.level===1)&&l.due!==t)out.push({m,i,l})}));
   return out;
 }
+const LIMIT=20;
+function dk(off){const d=new Date();d.setDate(d.getDate()+(off||0));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function bumpStreak(){if(db.last!==today()){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();db.streak=db.last===yd?(db.streak||0)+1:1;db.last=today()}}
+function nextIv(l,g){let ef=l.ef||2.5,iv=l.iv||0;
+  if(g===1){ef-=0.2;iv=0}
+  else if(g===2){iv=Math.max(1,Math.round(iv*1.2));ef-=0.15}
+  else if(g===3){iv=iv<1?1:iv<2?3:Math.round(iv*ef)}
+  else{iv=iv<1?4:Math.round(iv*ef*1.3);ef+=0.15}
+  return{iv,ef:Math.max(1.3,+ef.toFixed(2))}}
+function sched(l,g){const n=nextIv(l,g);l.iv=n.iv;l.ef=n.ef;l.sd=dk(Math.max(1,n.iv));l.rv=dk();l.level=g===1?1:g-1;l.due=today()}
+const inRev=l=>l.star||l.level===1;
+function revStats(){const t=dk(),t1=dk(1);let done=0,tom=0,tot=0;const due=[],nw=[],ahead=[];
+  db.materials.forEach(m=>m.lines.forEach((l,i)=>{if(!inRev(l))return;tot++;const x={m,i,l};
+    if(l.sd===t1)tom++;
+    if(l.rv===t)done++;else if(!l.sd)nw.push(x);else if(l.sd<=t)due.push(x);else ahead.push(x)}));
+  due.sort((a,b)=>a.l.sd<b.l.sd?-1:a.l.sd>b.l.sd?1:0);ahead.sort((a,b)=>a.l.sd<b.l.sd?-1:1);
+  const q=due.concat(nw).slice(0,Math.max(0,LIMIT-done));
+  return{done,tom,tot,q,ahead}}
+let rq=[],rpos=0,rshown=false;
+function startRev(list){rq=list.slice();rpos=0;rshown=false;if(!rq.length)return;show('review');renderRev(true)}
 function renderToday(){
-  const d=dueLines();
-  const streak=db.streak||0;
-  $('v-today').innerHTML=`<p class="mute">${esc(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}))}</p><h1>Today</h1>
-  <div class="stats"><div class="card"><b>${streak}</b><span class="mute">day streak</span></div><div class="card"><b>${d.length}</b><span class="mute">lines to review</span></div></div>
-  ${d.length?`<button class="pri" id="t1">Practise 1 line</button>`:db.materials.length?`<p class="mute">Nothing due. Star a sentence or mark it Hard and it shows up here.</p>`:`<p>Start by adding a YouTube video.</p><button class="pri" data-go="add">Add your first video</button>`}
-  <h2 style="margin-top:20px">${d.length?'To review':''}</h2>
-  ${d.slice(0,30).map((x,k)=>`<button class="card" style="display:block;width:100%;text-align:left" data-due="${k}"><span class="mute">${esc(x.m.title)} · ${fmt(x.l.start)}${x.l.star?' · ★':''}${x.l.level===1?' · Hard':''}</span><br>${esc(x.l.text)}</button>`).join('')}`;
-  const go=x=>{mat=x.m;idx=x.i;show('practice');renderPrac(true)};
-  $('t1')&&($('t1').onclick=()=>go(d[0]));
-  $('v-today').querySelectorAll('[data-due]').forEach(b=>b.onclick=()=>go(d[+b.dataset.due]));
+  const st=revStats(),streak=db.streak||0,n=st.q.length,all=st.done+n;
+  const box=n?`<div class="card" style="padding:20px"><div style="font-size:44px;font-weight:700;line-height:1">${n}</div><div style="font-size:17px;margin-top:6px">${n===1?'sentence':'sentences'} to review today</div><div class="mute" style="font-size:14px;margin-top:4px">About ${Math.max(1,Math.round(n*0.75))} min · limit ${LIMIT} a day</div>
+    <div style="height:8px;background:var(--line);border-radius:4px;margin-top:16px;overflow:hidden"><div style="width:${all?Math.round(st.done/all*100):0}%;height:100%;background:var(--acc)"></div></div>
+    <button class="pri" id="tStart">${st.done?'Continue review':'Start review'}</button></div>`
+  :st.done?`<div class="card" style="padding:24px;text-align:center"><div style="width:72px;height:72px;border-radius:36px;background:var(--acc2);color:var(--acc);font-size:36px;display:flex;align-items:center;justify-content:center;margin:0 auto">✓</div><h2 style="margin:12px 0 4px">Done for today</h2><p class="mute" style="margin:0">${st.done} reviewed · ${st.tom} due tomorrow</p>
+    ${st.ahead.length?`<button class="btn" id="tMore" style="width:100%;margin-top:16px">Review ${Math.min(5,st.ahead.length)} more (ahead of schedule)</button>`:''}</div>`
+  :db.materials.length?`<p class="mute">Nothing to review yet. Star a sentence and it shows up here.</p>`:`<p>Start by adding a YouTube video.</p><button class="pri" data-go="add">Add your first video</button>`;
+  $('v-today').innerHTML=`<p class="mute">${esc(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}))}</p><h1>Today</h1>${box}
+  <div class="stats" style="margin-top:4px"><div class="card"><b>${streak}</b><span class="mute">day streak</span></div><div class="card"><b>${st.tom}</b><span class="mute">due tomorrow</span></div><div class="card"><b>${st.tot}</b><span class="mute">starred</span></div></div>
+  <p class="mute" style="font-size:14px">Starred sentences join the review on their own. New stars wait until today's limit has room.</p>`;
+  $('tStart')&&($('tStart').onclick=()=>startRev(st.q));
+  $('tMore')&&($('tMore').onclick=()=>startRev(st.ahead.slice(0,5)));
+}
+function whenTxt(d){return d<1?'again now':d===1?'tomorrow':d<30?`in ${d} days`:`in ${Math.round(d/30)} mo`}
+function renderRev(play){
+  const x=rq[rpos];if(!x){show('today');renderToday();return}
+  mat=x.m;idx=x.i;const l=x.l;
+  $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="rBack">‹ Today</button><span class="mute">${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`;
+  const rates=[['Again',1],['Hard',2],['Good',3],['Easy',4]].map(([t,g])=>`<button class="btn${g===1?' r-hard':g===3?' on':''}" data-g="${g}" style="flex-direction:column;min-height:64px;gap:2px;display:flex;align-items:center;justify-content:center;padding:0 4px"><b>${t}</b><span class="mute" style="font-size:12px">${whenTxt(nextIv(l,g).iv)}</span></button>`).join('');
+  $('v-review').innerHTML=`<p class="mute" style="margin:4px 0 8px">${esc(x.m.title)}</p>
+  ${rshown?`<div class="card"><div style="font-size:19px;line-height:1.45">${esc(l.text)}</div>${l.note?`<span class="note">Note: ${esc(l.note)}</span>`:''}</div>
+    <p class="mute" style="margin:6px 0">How well did you catch and say it?</p><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${rates}</div>
+    <div class="row ctl" style="margin-top:10px"><button class="btn" id="rPlay">↻ Replay</button><button class="btn" id="rRate">Speed ${rate}×</button></div>`
+  :`<button class="card" id="rShow" style="width:100%;min-height:120px;border-style:dashed;color:var(--mute);font-size:16px">Listen and say it out loud.<br>Tap to show the sentence</button>
+    <div class="row ctl"><button class="btn" id="rPlay">↻ Replay</button><button class="btn" id="rRate">Speed ${rate}×</button></div>`}`;
+  loadVideo(x.m.id,play?()=>playLine():null);
+  $('rBack').onclick=()=>{stop();show('today');renderToday()};
+  $('rShow')&&($('rShow').onclick=()=>{rshown=true;renderRev()});
+  $('rPlay').onclick=()=>playLine();
+  $('rRate').onclick=()=>{const R=[1,0.75,0.5,0.25];rate=R[(R.indexOf(rate)+1)%R.length];try{player.setPlaybackRate(rate)}catch(e){}renderRev()};
+  $('v-review').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=+b.dataset.g;sched(l,g);bumpStreak();save();
+    if(g===1)rq.splice(Math.min(rq.length,rpos+4),0,x);
+    rpos++;rshown=false;if(rpos>=rq.length){stop();show('today');renderToday()}else renderRev(true)});
 }
 function renderLib(){
   $('v-library').innerHTML=`<h1>Library</h1>${db.materials.length?'':'<p class="mute">No videos yet.</p>'}
@@ -255,7 +299,7 @@ function renderMat(){
   $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
   $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;revealed=false;show('practice');renderPrac(true)});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
-  $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level}});mat.lines=n;save();renderMat()};
+  $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
@@ -296,8 +340,7 @@ function renderPrac(play){
   $('v-practice').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.n.split(',');if(k==='s')l.start=Math.max(0,Math.min(l.end-0.5,+(l.start+ +d).toFixed(1)));else l.end=Math.max(l.start+0.5,+(l.end+ +d).toFixed(1));save();renderPrac()});
   $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
   $('v-practice').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
-    const r=+b.dataset.r;l.level=r;l.due=today();
-    if(db.last!==today()){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();db.streak=db.last===yd?(db.streak||0)+1:1;db.last=today()}
+    const r=+b.dataset.r;sched(l,r+1);bumpStreak();
     save();
     editN=false;editT=false;revealed=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac(true)}else{stop();show('material');renderMat()}
   });
@@ -333,7 +376,8 @@ function playLine(){
 }
 function follow(){
   clearInterval(timer);
-  timer=setInterval(()=>{if(view!=='practice'||!mat)return;let t=0;try{t=player.getCurrentTime()}catch(e){}
+  timer=setInterval(()=>{if(view==='review'&&mat){let t=0;try{t=player.getCurrentTime()}catch(e){}const l=mat.lines[idx];if(l&&t>=l.end){player.pauseVideo();clearInterval(timer);timer=null}return}
+    if(view!=='practice'||!mat)return;let t=0;try{t=player.getCurrentTime()}catch(e){}
     const l=mat.lines[idx];if(!l)return;
     if(loop){if(t>=l.end)player.seekTo(l.start,true);return}
     if(turn){if(t>=l.end){player.pauseVideo();clearInterval(timer);timer=null;const m=$('pMsg');if(m)m.textContent='Your turn: say it now.';setTimeout(()=>{if(view==='practice'&&mat.lines[idx]===l){if(m)m.textContent='';playLine()}},(l.end-l.start)/rate*1000+1200)}return}
@@ -372,7 +416,7 @@ function importHash(){
   const h=location.hash;if(!h.startsWith('#import='))return false;
   try{const d=JSON.parse(decodeURIComponent(h.slice(8)));history.replaceState(null,'',location.pathname);
     const lines=Array.isArray(d.segs)&&d.segs.length?d.segs.map(x=>({start:x.s,end:x.e>x.s?x.e:x.s+3,text:x.t,star:false,note:'',level:0,due:''})):parseSubs(d.text);let m=db.materials.find(x=>x.id===d.id);
-    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};db.materials.unshift(m)}
+    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};db.materials.unshift(m)}
     lastErr=lines.length?'':'The transcript came in empty. Try again with Show transcript open.';
     save();mat=m;show('material');renderMat();return true}catch(e){return false}
 }
@@ -383,7 +427,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v20';
+const APPV='v21';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
