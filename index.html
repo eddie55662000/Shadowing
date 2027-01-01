@@ -303,7 +303,7 @@ function renderMat(){
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
-let dict=false,dpref=ls('shadowing.dict')==='1',dkey='',dtyped='',dhint=false,dres=null,dsel=-1,everPlayed=false;
+let dict=false,dpref=ls('shadowing.dict')==='1',dkey='',dtyped='',dhint=false,dres=null,dsel=-1,heard=true,tryN=0;
 const DX={gonna:'going to',wanna:'want to',gotta:'got to',kinda:'kind of',sorta:'sort of',dunno:'do not know',"'cause":'because',cause:'because',cuz:'because',"'em":'them',"'til":'until',til:'until',till:'until',"can't":'can not',cannot:'can not',"won't":'will not',"let's":'let us',ok:'okay',"i'm":'i am',im:'i am',ive:'i have',dont:'do not',didnt:'did not',doesnt:'does not',isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',cant:'can not',wont:'will not',wouldnt:'would not',couldnt:'could not',shouldnt:'should not',havent:'have not',hasnt:'has not',hadnt:'had not',youre:'you are',theyre:'they are',youll:'you will',theyll:'they will',youve:'you have',theyve:'they have',its:'it is',thats:'that is',whats:'what is',hes:'he is',shes:'she is',theres:'there is',0:'zero',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten',11:'eleven',12:'twelve'};
 function dWords(t){return t.toLowerCase().replace(/[’‘]/g,"'").split(/[-–—]+/).flatMap(w=>{w=w.replace(/[^\p{L}\p{N}']/gu,'');if(!Object.hasOwn(DX,w))w=w.replace(/^'+|'+$/g,'');
   if(Object.hasOwn(DX,w))return DX[w].split(' ');
@@ -321,7 +321,7 @@ function grade(line,typed){
     else{pend.push(b[j][1]);j++}}
   flush();
   const right=out.filter(o=>o.ok).length;return{out,extra,right,total:A.length,all:right===A.length&&!extra.length}}
-function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres))}
+function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres&&heard!==null))}
 function dictHTML(l){
   if(!dres)return`<div class="card"><label for="dIn" style="margin-top:0;font-size:15px">Type what you hear</label><textarea id="dIn" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${esc(dtyped)}</textarea>
     ${dhint?`<p id="dHintT">${esc(dToks(l.text).map(t=>{let f=true;return t.replace(/[\p{L}\p{N}']/gu,c=>{if(f){f=false;return c}return'_'})}).join(' '))}</p>`:''}
@@ -437,12 +437,13 @@ function playLine(){
   clearInterval(timer);
   want=l;
   try{player.setPlaybackRate(rate);player.seekTo(l.start,true);player.playVideo()}catch(e){}
-  if(dict&&!everPlayed)setTimeout(()=>{if(dict&&!dres&&!everPlayed&&view==='practice'){$('cover').classList.add('hid');const m=$('pMsg');if(m)m.textContent='Tap the video once to start the sound. It hides again when it plays.'}},3000);
+  if(dict){heard=false;const n=++tryN;setTimeout(()=>{if(n===tryN&&heard===false&&dict&&!dres&&view==='practice'){heard=null;setCover();const m=$('pMsg');if(m)m.textContent='If you see an ad or a play button, tap it. The video hides again when the line starts.'}},3000)}
   follow();
 }
 function follow(){
   clearInterval(timer);
-  timer=setInterval(()=>{if(view==='practice'&&mat&&(dict||revMode&&!loop&&!turn)){let t=0;try{t=player.getCurrentTime()}catch(e){}const l=mat.lines[idx];if(l&&t>=l.end){player.pauseVideo();clearInterval(timer);timer=null}return}
+  timer=setInterval(()=>{if(dict&&!heard&&mat&&mat.lines[idx])try{const t=player.getCurrentTime();if(player.getPlayerState()===1&&t>mat.lines[idx].start+0.1){if(heard===null){const m=$('pMsg');if(m)m.textContent=''}heard=true;setCover()}}catch(e){}
+    if(view==='practice'&&mat&&(dict||revMode&&!loop&&!turn)){let t=0;try{t=player.getCurrentTime()}catch(e){}const l=mat.lines[idx];if(l&&t>=l.end){player.pauseVideo();clearInterval(timer);timer=null}return}
     if(view!=='practice'||!mat)return;let t=0;try{t=player.getCurrentTime()}catch(e){}
     const l=mat.lines[idx];if(!l)return;
     if(loop){if(t>=l.end)player.seekTo(l.start,true);return}
@@ -457,7 +458,7 @@ function loadVideo(id,cb){
   afterReady=cb||null;
   if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{
     onReady:()=>{ready=true;const f=afterReady;afterReady=null;f&&f()},
-    onStateChange:e=>{$('cover').classList.toggle('play',e.data===1);if(e.data===1&&!everPlayed){everPlayed=true;setCover();const m=$('pMsg');if(m&&dict)m.textContent=''}if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
+    onStateChange:e=>{$('cover').classList.toggle('play',e.data===1);if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
   if(curVid!==id){curVid=id;player.cueVideoById(id)}
   if(ready){afterReady=null;cb&&cb()}
 }
@@ -493,7 +494,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v27';
+const APPV='v28';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
