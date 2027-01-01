@@ -336,14 +336,47 @@ function dictHTML(l){
   const r=dres,o=r.out[dsel],s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=o?dClean(o.t):'';
   return`<div class="card"><p style="font-weight:600;margin:0 0 8px" aria-live="polite">${r.all?'<span class="ok">✓ You caught every word</span>':r.right===r.total?'Every word is there, plus some extra ones.':`${r.right} of ${r.total} words. Tap a missed word to look it up.`}</p>
     <p id="dAns">${r.out.map((x,i)=>(x.ok?esc(x.t):`<button data-w="${i}" class="${i===dsel?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
-    ${o?`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${o.typed.length?'You typed: '+esc(o.typed.join(' ')):'You missed this word'}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dNoted(l,w)?'Added to note':'Add to note'}</button></div></div>`:''}
+    ${o?`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${o.typed.length?'You typed: '+esc(o.typed.join(' ')):'You missed this word'}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dBusy.has(mat.id+l.start+w)?'Looking it up...':dNoted(l,w)?'Added to note':'Add to note'}</button></div>${dErr?`<p class="mute" style="margin:0">${esc(dErr)}</p>`:''}</div>`:''}
     <div class="two"><button class="btn" id="dAgain">Type it again</button><button class="pri" id="dShadow">Shadow it</button></div></div>`}
 const dClean=t=>t.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
-const dNoted=(l,w)=>(l.note||'').split('\n').some(x=>x.startsWith('Missed: ')&&x.slice(8).split(', ').includes(w));
+const dNoted=(l,w)=>(l.note||'').split('\n').some(x=>x.toLowerCase().startsWith(w.toLowerCase()+': '));
+const dBusy=new Set();let dErr='';
+async function timed(url,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(url,{...opt,signal:ac.signal});return{ok:r.ok,j:await r.json().catch(()=>null)}}finally{clearTimeout(t)}}
+async function explain(w,sentence){
+  const key=getKey();
+  if(key){
+    const prompt='A Taiwanese learner of English missed a word while listening. Word: '+JSON.stringify(w)+'. Sentence: '+JSON.stringify(sentence)+'. Return only JSON: {"meaning": the meaning of the word as used in this sentence, in Traditional Chinese (Taiwan), under 20 characters, plus a short usage remark in Chinese if it is formal, slang or part of a fixed phrase; "example": one new, natural, everyday spoken English sentence using the word with the same meaning, under 15 words; "example_zh": its Traditional Chinese translation}.';
+    for(const m of MODELS)try{
+      const{ok,j}=await timed('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.3}})});
+      if(!ok)continue;
+      let d=JSON.parse((j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/^```(json)?|```$/g,'').trim());if(Array.isArray(d))d=d[0];
+      if(d&&d.meaning)return{text:w+': '+d.meaning+(d.example?'\n例：'+d.example+(d.example_zh?'（'+d.example_zh+'）':''):''),zh:true};
+    }catch(e){}
+  }
+  try{const{ok,j}=await timed('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w.toLowerCase()));
+    if(ok&&Array.isArray(j)){const ds=j.flatMap(e=>e.meanings||[]).flatMap(m=>(m.definitions||[]).map(d=>({...d,pos:m.partOfSpeech})));
+      const d=ds[0],ex=d&&(d.example||ds.find(x=>x.example&&x.pos===d.pos)?.example);if(d)return{text:w+': ('+d.pos+') '+d.definition+(ex?'\n例：'+ex:''),zh:false}}}catch(e){}
+  return null}
+async function noteWord(id,start,w){
+  const k=id+start+w;if(dBusy.has(k))return;
+  const find=()=>{const m=db.materials.find(x=>x.id===id);return[m,m&&m.lines.find(x=>x.start===start)]};
+  const here=()=>view==='practice'&&mat&&mat.id===id&&mat.lines[idx]&&mat.lines[idx].start===start;
+  const [,l0]=find();if(!l0||dNoted(l0,w))return;
+  dBusy.add(k);dErr='';renderPrac();
+  const r=await explain(w,l0.text);dBusy.delete(k);
+  const[m,l]=find();if(!l)return;
+  if(r){
+    const a=(l.note||'').split('\n').map(x=>{if(!x.startsWith('Missed: '))return x;const q=x.slice(8).split(', ').filter(y=>y!==w);return q.length?'Missed: '+q.join(', '):null}).filter(x=>x!==null);
+    l.note=(a.join('\n').trim()?a.join('\n').trim()+'\n':'')+r.text;m.u=Date.now();save()}
+  if(!here())return;
+  dErr=!r?'Could not find this word. Try the Cambridge link, or add your own note.':r.zh?'':getKey()?'Gemini did not answer, so this is from an English dictionary.':'From an English dictionary. Save a Gemini key in Settings to get Chinese explanations that fit the sentence.';
+  if(editN){if($('pNote'))$('pNote').value=l.note}
+  else if(!(dict&&!dres))renderPrac();
+}
 function bindDict(){
   const cur=()=>mat.lines[idx],foc=()=>{const t=$('dIn');if(t&&matchMedia('(hover:hover)').matches){t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}};
   const pref=v=>{dpref=v;ls('shadowing.dict',v?'1':'0')};
-  const fresh=()=>{dtyped='';dres=null;dsel=-1;dhint=false};
+  const fresh=()=>{dErr='';dtyped='';dres=null;dsel=-1;dhint=false};
   $('tD').onclick=()=>{if(dict)return;pref(true);dict=true;fresh();renderPrac();playLine();foc()};
   $('tS').onclick=()=>{if(!dict)return;pref(false);dict=false;renderPrac();playLine()};
   if(!dict)return;
@@ -355,8 +388,8 @@ function bindDict(){
     $('dRate').onclick=()=>{$('pRate').onclick();playLine();foc()};
     $('dHint').onclick=()=>{dhint=!dhint;renderPrac();foc()};
   }else{
-    $('dAns').onclick=e=>{const b=e.target.closest('[data-w]');if(b){dsel=+b.dataset.w;renderPrac()}};
-    $('dNote')&&($('dNote').onclick=()=>{const l=cur(),w=dClean(dres.out[dsel].t);if(dNoted(l,w))return;const a=(l.note||'').split('\n').filter((x,i,y)=>x||y.length>1),k=a.findIndex(x=>x.startsWith('Missed: '));if(k<0)a.push('Missed: '+w);else a[k]+=', '+w;l.note=a.join('\n');save();renderPrac()});
+    $('dAns').onclick=e=>{const b=e.target.closest('[data-w]');if(b){dsel=+b.dataset.w;dErr='';renderPrac()}};
+    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,dClean(dres.out[dsel].t)));
     $('dAgain').onclick=()=>{fresh();renderPrac();playLine();foc()};
     $('dShadow').onclick=()=>{dict=false;revealed=true;renderPrac();playLine()};
   }
@@ -501,7 +534,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v29';
+const APPV='v30';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
