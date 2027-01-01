@@ -10,7 +10,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#F7F7F5,#121413);--card:light-dark(#fff,#1C1F1E);--line:light-dark(#E6E6E2,#2C302E);--ink:light-dark(#1A1A1A,#EDEDEA);--mute:light-dark(#5C5C5C,#A3A39E);--acc:#0F766E;--acc2:light-dark(#D7EFEA,#173B37);--hard:light-dark(#FDE7DC,#3D2219);--hardink:light-dark(#9A3412,#F4A57F);--star:#F59E0B;--starbg:light-dark(#FFFBEB,#2A2414)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
-main{max-width:560px;margin:0 auto;padding:20px 16px 96px}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:28px;line-height:1.1;margin:4px 0 16px}
 h2{font-size:20px;margin:0 0 8px}
 button{font:inherit;cursor:pointer;color:inherit}
@@ -39,9 +39,14 @@ label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
 #playerWrap{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:8px}
 #player{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin-bottom:12px}
 #player iframe{position:absolute;inset:0;width:100%;height:100%}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(8px + env(safe-area-inset-bottom))}
-nav button{flex:1;min-height:50px;border:0;background:none;color:var(--mute);font-weight:500}
-nav button.on{color:var(--acc);font-weight:700}
+#menuB{position:fixed;left:max(8px,env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:4;width:44px;height:44px;border:0;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center}
+#menuX{position:fixed;inset:0;z-index:19;background:#0008;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+nav{position:fixed;left:0;top:0;bottom:0;z-index:20;width:min(260px,80vw);background:var(--card);border-right:1px solid var(--line);padding:calc(16px + env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:4px;transform:translateX(-100%);visibility:hidden;transition:transform .18s,visibility .18s}
+.menu nav{transform:none;visibility:visible}.menu #menuX{opacity:1;visibility:visible}
+nav button{min-height:48px;border:0;border-radius:12px;background:none;text-align:left;padding:0 14px;font-weight:500}
+nav button.on{background:var(--acc2);font-weight:700}
+@media(max-width:680px){main{padding-top:calc(60px + env(safe-area-inset-top))}main:has(#ph:not(.hid)){padding-top:calc(8px + env(safe-area-inset-top))}#ph{padding-left:44px}}
+@media(prefers-reduced-motion:reduce){nav,#menuX{transition:none}}
 .stats{display:flex;gap:10px}.stats .card{flex:1}
 .stats b{font-size:26px;display:block;color:var(--acc)}
 .rate .btn{border:0;font-weight:600}
@@ -122,7 +127,9 @@ nav button.on{color:var(--acc);font-weight:700}
 <section id="v-practice" class="hid"></section>
 <section id="v-review" class="hid"></section>
 </main>
-<nav>
+<button id="menuB" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div id="menuX"></div>
+<nav id="menu" aria-label="Main">
   <button data-go="today">Today</button>
   <button data-go="library">Library</button>
   <button data-go="add">+ Add</button>
@@ -461,6 +468,10 @@ async function toggleRec(){
   }catch(e){msg.textContent=e&&e.name==='NotAllowedError'?'The browser blocked the microphone. Click the icon at the left of the address bar, set Microphone to Allow, then reload.':e&&e.name==='NotFoundError'?'No microphone found on this device.':'Microphone not available: '+(e&&e.message||e)}
 }
 $('cover').onclick=()=>dToggle();
+function menu(o){const was=document.body.classList.contains('menu');document.body.classList.toggle('menu',o);$('menuB').setAttribute('aria-expanded',o);if(o)($('menu').querySelector('.on')||$('menu').querySelector('button')).focus();else if(was)$('menuB').focus({preventScroll:true})}
+$('menuB').onclick=()=>menu(true);$('menuX').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu'))menu(false)});
+$('menu').addEventListener('click',e=>{if(e.target.closest('[data-go]'))menu(false)});
 $('wave').innerHTML=[18,30,44,26,52,36,20,48,32,54,24,40,16,34,22].map((h,i)=>`<i style="height:${h}px;animation-delay:${i*70}ms"></i>`).join('');
 let matNow=-1,starOnly=false;
 setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
@@ -534,8 +545,8 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v30';
-async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
+const APPV='v31';
+async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
 $('sSave').onclick=()=>{const v=$('sTok').value.trim();if(v&&!v.startsWith('••')){ls(TKEY,v);$('sTok').value='••••••••'}if(!ls(TKEY)){$('sMsg').textContent='Paste a token first.';return}$('sMsg').textContent='Syncing...';sync()};
