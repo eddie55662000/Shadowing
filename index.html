@@ -51,7 +51,7 @@ nav button.on{color:var(--acc);font-weight:700}
 .tabs button{min-height:44px;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mute)}.tabs .on{background:var(--card);color:var(--ink)}
 .ok{color:light-dark(#0F766E,#5CC4B8)}
 .dict .sh{display:none}.typing #pNoteShow{display:none!important}
-#cover{position:absolute;inset:0;background:#15201e;color:#EDEDEA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}#cover.hid{display:none}
+#cover{cursor:pointer;position:absolute;inset:0;background:#15201e;color:#EDEDEA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}#cover.hid{display:none}
 #wave{display:flex;align-items:center;gap:4px;height:56px}#wave i{width:5px;border-radius:3px;background:#5CC4B8;opacity:.5}
 .play #wave i{opacity:1;animation:wv .6s ease-in-out infinite alternate}@keyframes wv{to{transform:scaleY(.4)}}
 @media(prefers-reduced-motion:reduce){.play #wave i{animation:none}}
@@ -68,7 +68,7 @@ nav button.on{color:var(--acc);font-weight:700}
 <body>
 <main>
 <div id="ph" class="hid"></div>
-<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div><div id="cover" class="hid"><div id="wave" aria-hidden="true"></div><span>Video hidden. Just listen.</span></div></div></div>
+<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div><div id="cover" class="hid"><div id="wave" aria-hidden="true"></div><span>Video hidden. Tap to pause or play.</span></div></div></div>
 <section id="v-today"></section>
 <section id="v-library" class="hid"></section>
 <section id="v-add" class="hid">
@@ -321,12 +321,18 @@ function grade(line,typed){
     else{pend.push(b[j][1]);j++}}
   flush();
   const right=out.filter(o=>o.ok).length;return{out,extra,right,total:A.length,all:right===A.length&&!extra.length}}
+const dPlaying=()=>{try{return player.getPlayerState()===1}catch(e){return false}};
+function dToggle(){
+  if(!player||!ready||!mat||!mat.lines[idx])return;const l=mat.lines[idx];
+  if(dPlaying()){tryN++;player.pauseVideo();return}
+  let t=0;try{t=player.getCurrentTime()}catch(e){}
+  if(heard===true&&t>l.start&&t<l.end-0.1){player.playVideo();follow()}else playLine()}
 function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres&&heard!==null))}
 function dictHTML(l){
   if(!dres)return`<div class="card"><label for="dIn" style="margin-top:0;font-size:15px">Type what you hear</label><textarea id="dIn" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${esc(dtyped)}</textarea>
     ${dhint?`<p id="dHintT">${esc(dToks(l.text).map(t=>{let f=true;return t.replace(/[\p{L}\p{N}']/gu,c=>{if(f){f=false;return c}return'_'})}).join(' '))}</p>`:''}
-    <div class="two"><button class="btn" id="dPlay">Play line</button><button class="btn${rate<1?' on':''}" id="dRate">Speed ${rate}×</button><button class="btn${dhint?' on':''}" id="dHint" aria-pressed="${dhint}">First letters</button><button class="pri" id="dCheck">Check</button></div>
-    <p class="mute" style="margin:10px 0 0">Enter checks. Shift + Enter plays the line again.</p></div>`;
+    <div class="two"><button class="btn" id="dTog">${dPlaying()?'Pause':'Play'}</button><button class="btn" id="dPlay">From the start</button><button class="btn${rate<1?' on':''}" id="dRate">Speed ${rate}×</button><button class="btn${dhint?' on':''}" id="dHint" aria-pressed="${dhint}">First letters</button><button class="pri" id="dCheck" style="grid-column:1/-1">Check</button></div>
+    <p class="mute" style="margin:10px 0 0">Enter checks. Esc pauses or plays. Shift + Enter starts the line again.</p></div>`;
   const r=dres,o=r.out[dsel],s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=o?dClean(o.t):'';
   return`<div class="card"><p style="font-weight:600;margin:0 0 8px" aria-live="polite">${r.all?'<span class="ok">✓ You caught every word</span>':r.right===r.total?'Every word is there, plus some extra ones.':`${r.right} of ${r.total} words. Tap a missed word to look it up.`}</p>
     <p id="dAns">${r.out.map((x,i)=>(x.ok?esc(x.t):`<button data-w="${i}" class="${i===dsel?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
@@ -344,8 +350,8 @@ function bindDict(){
   const check=()=>{if(!dtyped.trim()){$('dIn').focus();return}const l=cur();dres=grade(l.text,dtyped);dsel=-1;if(dres.all&&!l.dt){l.dt=1;save()}renderPrac()};
   if(!dres){
     $('dIn').oninput=e=>{dtyped=e.target.value};
-    $('dIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.shiftKey?playLine():check()}};
-    $('dPlay').onclick=()=>playLine();$('dCheck').onclick=check;
+    $('dIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.shiftKey?playLine():check()}else if(e.key==='Escape'&&!e.isComposing){e.preventDefault();dToggle()}};
+    $('dPlay').onclick=()=>playLine();$('dTog').onclick=()=>dToggle();$('dCheck').onclick=check;
     $('dRate').onclick=()=>{$('pRate').onclick();playLine();foc()};
     $('dHint').onclick=()=>{dhint=!dhint;renderPrac();foc()};
   }else{
@@ -421,6 +427,7 @@ async function toggleRec(){
     rec.start();renderPrac();$('pMsg').textContent='Recording... say the line, then tap Stop.';
   }catch(e){msg.textContent=e&&e.name==='NotAllowedError'?'The browser blocked the microphone. Click the icon at the left of the address bar, set Microphone to Allow, then reload.':e&&e.name==='NotFoundError'?'No microphone found on this device.':'Microphone not available: '+(e&&e.message||e)}
 }
+$('cover').onclick=()=>dToggle();
 $('wave').innerHTML=[18,30,44,26,52,36,20,48,32,54,24,40,16,34,22].map((h,i)=>`<i style="height:${h}px;animation-delay:${i*70}ms"></i>`).join('');
 let matNow=-1,starOnly=false;
 setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
@@ -458,7 +465,7 @@ function loadVideo(id,cb){
   afterReady=cb||null;
   if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{
     onReady:()=>{ready=true;const f=afterReady;afterReady=null;f&&f()},
-    onStateChange:e=>{$('cover').classList.toggle('play',e.data===1);if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
+    onStateChange:e=>{$('cover').classList.toggle('play',e.data===1);{const b=$('dTog');if(b&&e.data!==3)b.textContent=e.data===1?'Pause':'Play'}if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
   if(curVid!==id){curVid=id;player.cueVideoById(id)}
   if(ready){afterReady=null;cb&&cb()}
 }
@@ -494,7 +501,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v28';
+const APPV='v29';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
