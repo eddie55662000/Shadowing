@@ -55,6 +55,8 @@ nav button.on{background:var(--acc2);font-weight:700}
 .tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--line);margin-bottom:10px}
 .tabs button{min-height:44px;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mute)}.tabs .on{background:var(--card);color:var(--ink)}
 .ok{color:light-dark(#0F766E,#5CC4B8)}
+.tw{cursor:pointer;border-radius:5px;padding:1px 0;-webkit-tap-highlight-color:transparent}.tw.has{text-decoration:underline dotted;text-decoration-color:light-dark(#0F766E,#5CC4B8);text-underline-offset:5px}.tw.sel{background:var(--acc2);box-shadow:0 0 0 3px var(--acc2)}
+#sWord>div{border-top:0!important;margin-top:0!important;padding-top:0!important}
 .nt{display:block;padding:12px 0;border-top:1px solid var(--line);color:var(--ink)}.nt:first-of-type{border-top:0;padding-top:4px}.nt:last-child{padding-bottom:2px}
 .nt>span{display:block}.nt .w{font-size:19px;font-weight:700;line-height:1.3}.nt .w i{font-style:normal;font-weight:500;font-size:13px;color:var(--mute);margin-left:8px}
 .nt .ex{margin-top:6px;padding-left:12px;border-left:2px solid var(--line)}.nt .ex b{color:light-dark(#0F766E,#5CC4B8)}.nt .ex .mute{display:block;font-size:14px}
@@ -384,6 +386,9 @@ function dToggle(){
   let t=0;try{t=player.getCurrentTime()}catch(e){}
   if(heard===true&&t>l.start&&t<l.end-0.1){player.playVideo();follow()}else playLine()}
 function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres&&heard!==null))}
+function wordPanel(l,w,sub){return `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${esc(sub)}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dBusy.has(mat.id+l.start+w)?'Looking it up...':dNoted(l,w)?'Added to note':'Add to note'}</button></div>${(e=>e?noteItem(e,true):'')(parseNote(l.note).find(x=>x.mean&&x.w?.toLowerCase()===w.toLowerCase()))}${dErr?`<p class="mute" style="margin:8px 0 0">${esc(dErr)}</p>`:''}</div>`}
+let ssel=-1;
+function tapText(l){return l.text.split(/\s+/).filter(Boolean).map((t,i)=>{const w=dClean(t);return /[\p{L}\p{N}]/u.test(w)?`<span class="tw${i===ssel?' sel':''}${dNoted(l,w)?' has':''}" role="button" tabindex="0" data-sw="${i}">${esc(t)}</span>`:esc(t)}).join(' ')}
 function dictHTML(l){
   if(!dres)return`<div class="card"><label for="dIn" style="margin-top:0;font-size:15px">Type what you hear</label><textarea id="dIn" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${esc(dtyped)}</textarea>
     ${dhint?`<p id="dHintT">${esc(dToks(l.text).map(t=>{let f=true;return t.replace(/[\p{L}\p{N}']/gu,c=>{if(f){f=false;return c}return'_'})}).join(' '))}</p>`:''}
@@ -392,7 +397,7 @@ function dictHTML(l){
   const r=dres,o=r.out[dsel],s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=o?dClean(o.t):'';
   return`<div class="card"><p style="font-weight:600;margin:0 0 8px" aria-live="polite">${r.all?'<span class="ok">✓ You caught every word</span>':r.right===r.total?'Every word is there, plus some extra ones.':`${r.right} of ${r.total} words. Tap a missed word to look it up.`}</p>
     <p id="dAns">${r.out.map((x,i)=>(x.ok?esc(x.t):`<button data-w="${i}" class="${i===dsel?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
-    ${o?`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${o.typed.length?'You typed: '+esc(o.typed.join(' ')):'You missed this word'}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dBusy.has(mat.id+l.start+w)?'Looking it up...':dNoted(l,w)?'Added to note':'Add to note'}</button></div>${dErr?`<p class="mute" style="margin:0">${esc(dErr)}</p>`:''}</div>`:''}
+    ${o?wordPanel(l,w,o.typed.length?'You typed: '+o.typed.join(' '):'You missed this word'):''}
     <div class="two"><button class="btn" id="dAgain">Type it again</button><button class="pri" id="dShadow">Shadow it</button></div></div>`}
 const dClean=t=>t.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
 const dNoted=(l,w)=>(l.note||'').split('\n').some(x=>x.toLowerCase().startsWith(w.toLowerCase()+': '));
@@ -403,10 +408,11 @@ function parseNote(t){
     else if(!x.trim()){if(last&&!last.w)last.text+='\n'}
     else if(last&&!last.w)last.text+='\n'+x;else out.push({text:x})}
   return out.map(o=>o.w?o:{text:o.text.trim()}).filter(o=>o.w||o.text)}
-function noteHTML(t){return parseNote(t).map(o=>{
+const noteHTML=t=>parseNote(t).map(o=>noteItem(o)).join('');
+function noteItem(o,bare){
   if(!o.w)return`<span class="nt"><span style="white-space:pre-wrap">${esc(o.text).replace(/^([^=\n]{1,60}?) = /gm,'<b>$1</b> = ')}</span></span>`;
   const ex=o.ex?esc(o.ex).replace(new RegExp('(^|[^\\p{L}])('+esc(o.w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[\\p{L}]*)','giu'),'$1<b>$2</b>'):'';
-  return`<span class="nt"><span class="w">${esc(o.w)}${o.pos?`<i>${esc(o.pos)}</i>`:''}</span>${o.mean?`<span>${esc(o.mean)}</span>`:''}${ex?`<span class="ex">${ex}${o.tr?`<span class="mute">${esc(o.tr)}</span>`:''}</span>`:''}</span>`}).join('')}
+  return`<span class="nt">${bare?'':`<span class="w">${esc(o.w)}${o.pos?`<i>${esc(o.pos)}</i>`:''}</span>`}${o.mean?`<span>${esc(o.mean)}</span>`:''}${ex?`<span class="ex">${ex}${o.tr?`<span class="mute">${esc(o.tr)}</span>`:''}</span>`:''}</span>`}
 function noteBrief(t){const a=parseNote(t),w=a.filter(o=>o.w),x=a.filter(o=>!o.w).map(o=>o.text).join('\n');
   return(w.length?`<span class="nw">${w.map(o=>`<i>${esc(o.w)}</i>`).join('')}</span>`:'')+(x?`<span class="note" style="color:var(--mute)">${esc(x)}</span>`:'')}
 const dBusy=new Set();let dErr='';
@@ -448,7 +454,11 @@ function bindDict(){
   const fresh=()=>{dErr='';dtyped='';dres=null;dsel=-1;dhint=false};
   $('tD').onclick=()=>{if(dict)return;pref(true);dict=true;fresh();renderPrac();playLine();foc()};
   $('tS').onclick=()=>{if(!dict)return;pref(false);dict=false;renderPrac();playLine()};
-  if(!dict)return;
+  if(!dict){
+    const W=i=>dClean(cur().text.split(/\s+/).filter(Boolean)[i]||'');
+    $('v-practice').querySelectorAll('[data-sw]').forEach(b=>{b.onclick=()=>{const i=+b.dataset.sw;ssel=ssel===i?-1:i;dErr='';renderPrac()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick()}}});
+    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,W(ssel)));
+    return}
   const check=()=>{if(!dtyped.trim()){$('dIn').focus();return}const l=cur();dres=grade(l.text,dtyped);dsel=-1;if(dres.all&&!l.dt){l.dt=1;save()}renderPrac()};
   if(!dres){
     $('dIn').oninput=e=>{dtyped=e.target.value};
@@ -467,15 +477,16 @@ function bindDict(){
 function renderPrac(play){
   if(!mat||!mat.lines[idx])return show('library');
   const l=mat.lines[idx];
-  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;dtyped='';dres=null;dsel=-1;dhint=false}}
+  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;ssel=-1;dErr='';dtyped='';dres=null;dsel=-1;dhint=false}}
   const hid=(hideSub||revMode)&&!revealed;
   $('ph').innerHTML=revMode?`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`
-  :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
+  :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
   $('v-practice').classList.toggle('dict',dict);$('v-practice').classList.toggle('typing',dict&&!dres);
   $('v-practice').innerHTML=`<div class="tabs" role="group" aria-label="Practice step"><button id="tD" class="${dict?'on':''}" aria-pressed="${dict}">Dictate${l.dt?' <span class="ok" aria-label="done">✓</span>':''}</button><button id="tS" class="${dict?'':'on'}" aria-pressed="${!dict}">Shadow</button></div>
   ${dict?dictHTML(l):''}
-  <div class="sh card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${esc(l.text)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
-  ${revMode?`<p class="mute" style="margin:0 0 8px;font-size:13px">${esc(mat.title)}</p>`:`<div class="row" style="margin-bottom:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>`}
+  <div class="sh card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${tapText(l)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  ${!dict&&!hid&&ssel>=0?`<div class="card" id="sWord">${wordPanel(l,dClean(l.text.split(/\s+/).filter(Boolean)[ssel]||''),'')}</div>`:''}
+  ${revMode?'':`<div class="row" style="margin-bottom:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>`}
   ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><button class="btn" id="pEditDone" style="width:100%;margin-top:8px">Done</button></div>`:''}
   <div class="sh row ctl"><button class="btn${loop?' on':''}" id="pLoop" aria-pressed="${loop}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</button><button class="btn${rate<1?' on':''}" id="pRate" aria-label="Playback speed">Speed ${rate}×</button><button class="btn${turn?' on':''}" id="pTurn" aria-pressed="${turn}">My turn</button></div>
   ${turn?'<p class="sh mute">My turn: plays the line once, then pauses so you can repeat it out loud, then plays again.</p>':''}
@@ -608,7 +619,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v33';
+const APPV='v34';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
