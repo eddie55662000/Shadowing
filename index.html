@@ -47,6 +47,19 @@ nav button.on{color:var(--acc);font-weight:700}
 .rate .btn{border:0;font-weight:600}
 .r-hard{background:var(--hard)!important;color:var(--hardink)}.r-easy{background:var(--acc2)!important}
 .hid{display:none}
+.tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--line);margin-bottom:10px}
+.tabs button{min-height:44px;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mute)}.tabs .on{background:var(--card);color:var(--ink)}
+.ok{color:light-dark(#0F766E,#5CC4B8)}
+.dict .sh{display:none}.typing #pNoteShow{display:none!important}
+#cover{position:absolute;inset:0;background:#15201e;color:#EDEDEA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}#cover.hid{display:none}
+#wave{display:flex;align-items:center;gap:4px;height:56px}#wave i{width:5px;border-radius:3px;background:#5CC4B8;opacity:.5}
+.play #wave i{opacity:1;animation:wv .6s ease-in-out infinite alternate}@keyframes wv{to{transform:scaleY(.4)}}
+@media(prefers-reduced-motion:reduce){.play #wave i{animation:none}}
+#dIn{font-size:19px;line-height:1.45;background:var(--bg)}
+#dHintT{font-size:17px;line-height:1.7;margin:10px 0 0;color:var(--mute);word-spacing:.35em}
+#dAns{font-size:20px;line-height:1.9;margin:0}#dAns s{color:var(--mute);font-size:16px}
+#dAns button{border:0;border-radius:6px;background:var(--hard);color:var(--hardink);font-weight:600;padding:2px 6px;text-decoration:underline;text-underline-offset:3px}#dAns .sel{outline:2px solid var(--hardink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}.two .pri{margin:0;min-height:48px;border-radius:12px}.two .btn{min-height:48px}
 .ctl .btn{white-space:nowrap;display:flex;align-items:center;justify-content:center;padding:0 6px}
 @media(max-width:520px){.ctl .btn{flex-direction:column;font-size:14px;min-height:60px;gap:2px}.ctl .btn svg{margin:0!important}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -55,7 +68,7 @@ nav button.on{color:var(--acc);font-weight:700}
 <body>
 <main>
 <div id="ph" class="hid"></div>
-<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div></div></div>
+<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div><div id="cover" class="hid"><div id="wave" aria-hidden="true"></div><span>Video hidden. Just listen.</span></div></div></div>
 <section id="v-today"></section>
 <section id="v-library" class="hid"></section>
 <section id="v-add" class="hid">
@@ -206,7 +219,7 @@ function runGemini(m){
 }
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
-function show(v){const changed=view!==v;view=v;if(v!=='practice')revMode=false;
+function show(v){const changed=view!==v;view=v;setCover();if(v!=='practice')revMode=false;
   for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice'&&!revMode)&&b.dataset.go==='library'||v==='practice'&&revMode&&b.dataset.go==='today'));
   const vid=v==='material'||v==='practice'||v==='review';
@@ -285,31 +298,87 @@ function renderMat(){
   $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
   $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx=+b.dataset.i;revealed=false;show('practice');renderPrac(true)});
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
-  $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv}});mat.lines=n;save();renderMat()};
+  $('eSave').onclick=()=>{const n=parseSubs($('eSubs').value);if(!n.length)return;const old=new Map(mat.lines.map(l=>[l.start,l]));n.forEach(x=>{const o=old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});mat.lines=n;save();renderMat()};
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
+let dict=false,dpref=ls('shadowing.dict')==='1',dkey='',dtyped='',dhint=false,dres=null,dsel=-1,everPlayed=false;
+const DX={gonna:'going to',wanna:'want to',gotta:'got to',kinda:'kind of',sorta:'sort of',dunno:'do not know',"'cause":'because',cause:'because',cuz:'because',"'em":'them',"'til":'until',til:'until',till:'until',"can't":'can not',cannot:'can not',"won't":'will not',"let's":'let us',ok:'okay',"i'm":'i am',im:'i am',ive:'i have',dont:'do not',didnt:'did not',doesnt:'does not',isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',cant:'can not',wont:'will not',wouldnt:'would not',couldnt:'could not',shouldnt:'should not',havent:'have not',hasnt:'has not',hadnt:'had not',youre:'you are',theyre:'they are',youll:'you will',theyll:'they will',youve:'you have',theyve:'they have',its:'it is',thats:'that is',whats:'what is',hes:'he is',shes:'she is',theres:'there is',0:'zero',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten',11:'eleven',12:'twelve'};
+function dWords(t){return t.toLowerCase().replace(/[’‘]/g,"'").split(/[-–—]+/).flatMap(w=>{w=w.replace(/[^\p{L}\p{N}']/gu,'');if(!Object.hasOwn(DX,w))w=w.replace(/^'+|'+$/g,'');
+  if(Object.hasOwn(DX,w))return DX[w].split(' ');
+  return w.replace(/^(it|that|he|she|what|there|who|here|where|how)'s$/,'$1 is').replace(/n't$/,' not').replace(/'re$/,' are').replace(/'ll$/,' will').replace(/'ve$/,' have').replace(/'/g,'').split(' ').filter(Boolean)})}
+const dToks=s=>String(s).replace(/\[[^\]]*\]|\([^)]*\)/g,' ').trim().split(/\s+/).filter(t=>/[\p{L}\p{N}]/u.test(t));
+function grade(line,typed){
+  const A=dToks(line),B=dToks(typed),a=[],b=[];A.forEach((t,i)=>dWords(t).forEach(w=>a.push([w,i])));B.forEach((t,i)=>dWords(t).forEach(w=>b.push([w,i])));
+  const D=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)D[i][j]=a[i][0]===b[j][0]?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+  const out=A.map(t=>({t,ok:true,typed:[]})),extra=[],used=new Set();let i=0,j=0,bad=-1,pend=[];
+  const flush=()=>{for(const x of pend)if(!used.has(x)){used.add(x);(bad<0?extra:out[bad].typed).push(B[x])}pend=[];bad=-1};
+  while(i<a.length||j<b.length){
+    if(i<a.length&&j<b.length&&a[i][0]===b[j][0]){flush();used.add(b[j][1]);i++;j++}
+    else if(j>=b.length||i<a.length&&D[i+1][j]>=D[i][j+1]){bad=a[i][1];out[bad].ok=false;i++}
+    else{pend.push(b[j][1]);j++}}
+  flush();
+  const right=out.filter(o=>o.ok).length;return{out,extra,right,total:A.length,all:right===A.length&&!extra.length}}
+function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres))}
+function dictHTML(l){
+  if(!dres)return`<div class="card"><label for="dIn" style="margin-top:0;font-size:15px">Type what you hear</label><textarea id="dIn" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${esc(dtyped)}</textarea>
+    ${dhint?`<p id="dHintT">${esc(dToks(l.text).map(t=>{let f=true;return t.replace(/[\p{L}\p{N}']/gu,c=>{if(f){f=false;return c}return'_'})}).join(' '))}</p>`:''}
+    <div class="two"><button class="btn" id="dPlay">Play line</button><button class="btn${rate<1?' on':''}" id="dRate">Speed ${rate}×</button><button class="btn${dhint?' on':''}" id="dHint" aria-pressed="${dhint}">First letters</button><button class="pri" id="dCheck">Check</button></div>
+    <p class="mute" style="margin:10px 0 0">Enter checks. Shift + Enter plays the line again.</p></div>`;
+  const r=dres,o=r.out[dsel],s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=o?dClean(o.t):'';
+  return`<div class="card"><p style="font-weight:600;margin:0 0 8px" aria-live="polite">${r.all?'<span class="ok">✓ You caught every word</span>':r.right===r.total?'Every word is there, plus some extra ones.':`${r.right} of ${r.total} words. Tap a missed word to look it up.`}</p>
+    <p id="dAns">${r.out.map((x,i)=>(x.ok?esc(x.t):`<button data-w="${i}" class="${i===dsel?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
+    ${o?`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${o.typed.length?'You typed: '+esc(o.typed.join(' ')):'You missed this word'}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dNoted(l,w)?'Added to note':'Add to note'}</button></div></div>`:''}
+    <div class="two"><button class="btn" id="dAgain">Type it again</button><button class="pri" id="dShadow">Shadow it</button></div></div>`}
+const dClean=t=>t.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
+const dNoted=(l,w)=>(l.note||'').split('\n').some(x=>x.startsWith('Missed: ')&&x.slice(8).split(', ').includes(w));
+function bindDict(){
+  const cur=()=>mat.lines[idx],foc=()=>{const t=$('dIn');if(t&&matchMedia('(hover:hover)').matches){t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}};
+  const pref=v=>{dpref=v;ls('shadowing.dict',v?'1':'0')};
+  const fresh=()=>{dtyped='';dres=null;dsel=-1;dhint=false};
+  $('tD').onclick=()=>{if(dict)return;pref(true);dict=true;fresh();renderPrac();playLine();foc()};
+  $('tS').onclick=()=>{if(!dict)return;pref(false);dict=false;renderPrac();playLine()};
+  if(!dict)return;
+  const check=()=>{if(!dtyped.trim()){$('dIn').focus();return}const l=cur();dres=grade(l.text,dtyped);dsel=-1;if(dres.all&&!l.dt){l.dt=1;save()}renderPrac()};
+  if(!dres){
+    $('dIn').oninput=e=>{dtyped=e.target.value};
+    $('dIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.shiftKey?playLine():check()}};
+    $('dPlay').onclick=()=>playLine();$('dCheck').onclick=check;
+    $('dRate').onclick=()=>{$('pRate').onclick();playLine();foc()};
+    $('dHint').onclick=()=>{dhint=!dhint;renderPrac();foc()};
+  }else{
+    $('dAns').onclick=e=>{const b=e.target.closest('[data-w]');if(b){dsel=+b.dataset.w;renderPrac()}};
+    $('dNote')&&($('dNote').onclick=()=>{const l=cur(),w=dClean(dres.out[dsel].t);if(dNoted(l,w))return;const a=(l.note||'').split('\n').filter((x,i,y)=>x||y.length>1),k=a.findIndex(x=>x.startsWith('Missed: '));if(k<0)a.push('Missed: '+w);else a[k]+=', '+w;l.note=a.join('\n');save();renderPrac()});
+    $('dAgain').onclick=()=>{fresh();renderPrac();playLine();foc()};
+    $('dShadow').onclick=()=>{dict=false;revealed=true;renderPrac();playLine()};
+  }
+  if(!dres&&document.activeElement===document.body)foc();
+}
 function renderPrac(play){
   if(!mat||!mat.lines[idx])return show('library');
   const l=mat.lines[idx];
+  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;dtyped='';dres=null;dsel=-1;dhint=false}}
   const hid=(hideSub||revMode)&&!revealed;
   $('ph').innerHTML=revMode?`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`
   :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
-  $('v-practice').innerHTML=`
-  <div class="card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${esc(l.text)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
+  $('v-practice').classList.toggle('dict',dict);$('v-practice').classList.toggle('typing',dict&&!dres);
+  $('v-practice').innerHTML=`<div class="tabs" role="group" aria-label="Practice step"><button id="tD" class="${dict?'on':''}" aria-pressed="${dict}">Dictate${l.dt?' <span class="ok" aria-label="done">✓</span>':''}</button><button id="tS" class="${dict?'':'on'}" aria-pressed="${!dict}">Shadow</button></div>
+  ${dict?dictHTML(l):''}
+  <div class="sh card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${esc(l.text)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
   ${revMode?`<p class="mute" style="margin:0 0 8px;font-size:13px">${esc(mat.title)}</p>`:`<div class="row" style="margin-bottom:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>`}
   ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" style="white-space:pre-wrap;display:block;width:100%;text-align:left;color:var(--acc)"><span class="mute">Note</span><br>${esc(l.note)}</button>`:''}
   ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><button class="btn" id="pEditDone" style="width:100%;margin-top:8px">Done</button></div>`:''}
-  <div class="row ctl"><button class="btn${loop?' on':''}" id="pLoop" aria-pressed="${loop}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</button><button class="btn${rate<1?' on':''}" id="pRate" aria-label="Playback speed">Speed ${rate}×</button><button class="btn${turn?' on':''}" id="pTurn" aria-pressed="${turn}">My turn</button></div>
-  ${turn?'<p class="mute">My turn: plays the line once, then pauses so you can repeat it out loud, then plays again.</p>':''}
-  <div class="row ctl" style="margin-top:8px"><button class="btn" id="pPlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></svg>Play line</button><button class="btn" id="pRec">${rec?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>Stop':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>Play mine</button></div>
+  <div class="sh row ctl"><button class="btn${loop?' on':''}" id="pLoop" aria-pressed="${loop}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</button><button class="btn${rate<1?' on':''}" id="pRate" aria-label="Playback speed">Speed ${rate}×</button><button class="btn${turn?' on':''}" id="pTurn" aria-pressed="${turn}">My turn</button></div>
+  ${turn?'<p class="sh mute">My turn: plays the line once, then pauses so you can repeat it out loud, then plays again.</p>':''}
+  <div class="sh row ctl" style="margin-top:8px"><button class="btn" id="pPlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></svg>Play line</button><button class="btn" id="pRec">${rec?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>Stop':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>Play mine</button></div>
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Edit timing for this line" style="border:0;background:none;padding:0;min-width:44px;min-height:44px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
   <p class="mute" id="pMsg"></p>
-  ${false?`<div class="row" style="margin-top:14px"><button class="btn r-hard" data-f="1">Again later</button><button class="btn on" data-f="0">Next ›</button></div>`
+  <div class="sh">${false?`<div class="row" style="margin-top:14px"><button class="btn r-hard" data-f="1">Again later</button><button class="btn on" data-f="0">Next ›</button></div>`
   :revMode?`<label>How well did you catch and say it?</label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${[['Again',1],['Hard',2],['Good',3],['Easy',4]].map(([t,g])=>`<button class="btn rb g${g}" data-g="${g}" style="flex-direction:column;min-height:64px;gap:2px;display:flex;align-items:center;justify-content:center;padding:0 4px"><b>${t}</b><span class="mute" style="font-size:12px">${whenTxt(nextIv(l,g).iv)}</span></button>`).join('')}</div>`
-  :`<label>How did it go?</label><div class="row rate"><button class="btn rb g1" data-r="1">Hard</button><button class="btn rb" data-r="2">OK</button><button class="btn rb" data-r="3">Easy</button></div>`}`;
-  show('practice');loadVideo(mat.id,play?()=>playLine():null);
+  :`<label>How did it go?</label><div class="row rate"><button class="btn rb g1" data-r="1">Hard</button><button class="btn rb" data-r="2">OK</button><button class="btn rb" data-r="3">Easy</button></div>`}</div>`;
+  show('practice');setCover();bindDict();loadVideo(mat.id,play?()=>playLine():null);
   $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{show('material');renderMat()}};
   $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
@@ -352,6 +421,7 @@ async function toggleRec(){
     rec.start();renderPrac();$('pMsg').textContent='Recording... say the line, then tap Stop.';
   }catch(e){msg.textContent=e&&e.name==='NotAllowedError'?'The browser blocked the microphone. Click the icon at the left of the address bar, set Microphone to Allow, then reload.':e&&e.name==='NotFoundError'?'No microphone found on this device.':'Microphone not available: '+(e&&e.message||e)}
 }
+$('wave').innerHTML=[18,30,44,26,52,36,20,48,32,54,24,40,16,34,22].map((h,i)=>`<i style="height:${h}px;animation-delay:${i*70}ms"></i>`).join('');
 let matNow=-1,starOnly=false;
 setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
   let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
@@ -367,11 +437,12 @@ function playLine(){
   clearInterval(timer);
   want=l;
   try{player.setPlaybackRate(rate);player.seekTo(l.start,true);player.playVideo()}catch(e){}
+  if(dict&&!everPlayed)setTimeout(()=>{if(dict&&!dres&&!everPlayed&&view==='practice'){$('cover').classList.add('hid');const m=$('pMsg');if(m)m.textContent='Tap the video once to start the sound. It hides again when it plays.'}},3000);
   follow();
 }
 function follow(){
   clearInterval(timer);
-  timer=setInterval(()=>{if(view==='practice'&&revMode&&!loop&&!turn&&mat){let t=0;try{t=player.getCurrentTime()}catch(e){}const l=mat.lines[idx];if(l&&t>=l.end){player.pauseVideo();clearInterval(timer);timer=null}return}
+  timer=setInterval(()=>{if(view==='practice'&&mat&&(dict||revMode&&!loop&&!turn)){let t=0;try{t=player.getCurrentTime()}catch(e){}const l=mat.lines[idx];if(l&&t>=l.end){player.pauseVideo();clearInterval(timer);timer=null}return}
     if(view!=='practice'||!mat)return;let t=0;try{t=player.getCurrentTime()}catch(e){}
     const l=mat.lines[idx];if(!l)return;
     if(loop){if(t>=l.end)player.seekTo(l.start,true);return}
@@ -386,7 +457,7 @@ function loadVideo(id,cb){
   afterReady=cb||null;
   if(!player){ready=false;curVid=id;player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{
     onReady:()=>{ready=true;const f=afterReady;afterReady=null;f&&f()},
-    onStateChange:e=>{if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
+    onStateChange:e=>{$('cover').classList.toggle('play',e.data===1);if(e.data===1&&!everPlayed){everPlayed=true;setCover();const m=$('pMsg');if(m&&dict)m.textContent=''}if(e.data===1&&want){const t=player.getCurrentTime();if(t<want.start-0.8||t>want.end+0.8)player.seekTo(want.start,true)}}}});return}
   if(curVid!==id){curVid=id;player.cueVideoById(id)}
   if(ready){afterReady=null;cb&&cb()}
 }
@@ -411,7 +482,7 @@ function importHash(){
   const h=location.hash;if(!h.startsWith('#import='))return false;
   try{const d=JSON.parse(decodeURIComponent(h.slice(8)));history.replaceState(null,'',location.pathname);
     const lines=Array.isArray(d.segs)&&d.segs.length?d.segs.map(x=>({start:x.s,end:x.e>x.s?x.e:x.s+3,text:x.t,star:false,note:'',level:0,due:''})):parseSubs(d.text);let m=db.materials.find(x=>x.id===d.id);
-    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};db.materials.unshift(m)}
+    if(m){if(lines.length){const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};db.materials.unshift(m)}
     lastErr=lines.length?'':'The transcript came in empty. Try again with Show transcript open.';
     save();mat=m;show('material');renderMat();return true}catch(e){return false}
 }
@@ -422,7 +493,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
   try{const d=JSON.parse(t.value);if(!Array.isArray(d.materials))throw 0;db=d;save();$('bMsg').textContent='Restored '+d.materials.length+' videos.';t.classList.add('hid')}catch(e){$('bMsg').textContent='That backup could not be read.'}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 if(!importHash()){show('today');renderToday()}
-const APPV='v26';
+const APPV='v27';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:84px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
