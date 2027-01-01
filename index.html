@@ -23,6 +23,7 @@ label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
 .btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
 .btn.on{background:var(--acc2);border-color:var(--acc)}
 .btn{transition:transform .08s,background .15s}.btn:active{transform:scale(.95)}
+#pPrev:disabled,#pNext:disabled{opacity:.4}
 .rb.picked{background:var(--acc)!important;border-color:var(--acc);color:#fff}.rb.picked .mute{color:#fff}.rb.g1.picked{background:#C2410C!important;border-color:#C2410C}
 .pri{min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:14px}
 .link{border:0;background:none;padding:0;color:var(--acc);min-height:44px}
@@ -308,7 +309,18 @@ function revStats(){const t=dk(),t1=dk(1);let done=0,tom=0,tot=0;const due=[],nw
   const q=due.concat(nw).slice(0,Math.max(0,LIMIT-done));
   return{done,tom,tot,q,ahead,did}}
 let rq=[],rpos=0,revMode=false,revFree=false;
-function pick(b,f){if(b.parentNode.dataset.busy)return;b.parentNode.dataset.busy=1;b.classList.add('picked');setTimeout(f,250)}
+// A rating only marks the line; moving on is a separate button. Changing a rating starts again from the line's state before the first one.
+const RF=['iv','ef','sd','rv','level','due'],marks={};
+function markOf(l){if(revMode)return rq[rpos];const k=mat.id+':'+l.start+':'+today();return marks[k]||(marks[k]={})}
+const baseOf=l=>{const k=markOf(l);return k.g?{...l,...k.base}:l};
+function rateLine(l,g,btn){const k=markOf(l);if(k.g===btn)return;
+  if(!k.g){k.base={};RF.forEach(f=>k.base[f]=l[f])}else RF.forEach(f=>{if(k.base[f]===undefined)delete l[f];else l[f]=k.base[f]});
+  k.g=btn;sched(l,g);bumpStreak();
+  if(revMode){rq=rq.filter((x,i)=>i<=rpos||x.re!==k);if(g===1)rq.splice(Math.min(rq.length,rpos+4),0,{m:k.m,i:k.i,l:k.l,re:k})}
+  save();renderPrac()}
+function goLine(d){
+  if(revMode){rpos+=d;if(rpos>=rq.length){stop();show('today');renderToday()}else openRev();return}
+  idx+=d;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)}
 function startRev(list,free){revFree=!!free;rq=list.slice();rpos=0;if(!rq.length)return;revMode=true;openRev()}
 function openRev(){const x=rq[rpos];mat=x.m;idx=x.i;revealed=false;editN=false;editT=false;recUrl=null;renderPrac(true)}
 function renderToday(){
@@ -486,15 +498,14 @@ function renderPrac(play){
   ${dict?dictHTML(l):''}
   <div class="sh card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${tapText(l)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
   ${!dict&&!hid&&ssel>=0?`<div class="card" id="sWord">${wordPanel(l,dClean(l.text.split(/\s+/).filter(Boolean)[ssel]||''),'')}</div>`:''}
-  ${revMode?'':`<div class="row" style="margin-bottom:10px"><button class="btn" id="pPrev" ${idx?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${idx<mat.lines.length-1?'':'disabled'}>Next ›</button></div>`}
   ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><button class="btn" id="pEditDone" style="width:100%;margin-top:8px">Done</button></div>`:''}
   <div class="sh row ctl"><button class="btn${loop?' on':''}" id="pLoop" aria-pressed="${loop}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</button><button class="btn${rate<1?' on':''}" id="pRate" aria-label="Playback speed">Speed ${rate}×</button><button class="btn${turn?' on':''}" id="pTurn" aria-pressed="${turn}">My turn</button></div>
   ${turn?'<p class="sh mute">My turn: plays the line once, then pauses so you can repeat it out loud, then plays again.</p>':''}
   <div class="sh row ctl" style="margin-top:8px"><button class="btn" id="pPlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></svg>Play line</button><button class="btn" id="pRec">${rec?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>Stop':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>Play mine</button></div>
   <p class="mute" id="pMsg"></p>
-  <div class="sh">${false?`<div class="row" style="margin-top:14px"><button class="btn r-hard" data-f="1">Again later</button><button class="btn on" data-f="0">Next ›</button></div>`
-  :revMode?`<label>How well did you catch and say it?</label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${[['Again',1],['Hard',2],['Good',3],['Easy',4]].map(([t,g])=>`<button class="btn rb g${g}" data-g="${g}" style="flex-direction:column;min-height:64px;gap:2px;display:flex;align-items:center;justify-content:center;padding:0 4px"><b>${t}</b><span class="mute" style="font-size:12px">${whenTxt(nextIv(l,g).iv)}</span></button>`).join('')}</div>`
-  :`<label>How did it go?</label><div class="row rate"><button class="btn rb g1" data-r="1">Hard</button><button class="btn rb" data-r="2">OK</button><button class="btn rb" data-r="3">Easy</button></div>`}</div>
+  <div class="sh">${revMode?`<label>How well did you catch and say it?</label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${[['Again',1],['Hard',2],['Good',3],['Easy',4]].map(([t,g])=>`<button class="btn rb g${g}${markOf(l).g===g?' picked':''}" aria-pressed="${markOf(l).g===g}" data-g="${g}" style="flex-direction:column;min-height:64px;gap:2px;display:flex;align-items:center;justify-content:center;padding:0 4px"><b>${t}</b><span class="mute" style="font-size:12px">${whenTxt(nextIv(baseOf(l),g).iv)}</span></button>`).join('')}</div>`
+  :`<label>How did it go?</label><div class="row rate">${['Hard','OK','Easy'].map((t,i)=>`<button class="btn rb${i?'':' g1'}${markOf(l).g===i+1?' picked':''}" aria-pressed="${markOf(l).g===i+1}" data-r="${i+1}">${t}</button>`).join('')}</div>`}</div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="pPrev" ${(revMode?rpos:idx)?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${revMode||idx<mat.lines.length-1?'':'disabled'}>${revMode&&rpos===rq.length-1?'Finish':'Next ›'}</button></div>
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Edit timing for this line" style="border:0;background:none;padding:0;min-width:44px;min-height:44px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
   ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>`:''}`;
   show('practice');setCover();bindDict();loadVideo(mat.id,play?()=>playLine():null);
@@ -509,24 +520,15 @@ function renderPrac(play){
   $('pTurn').onclick=()=>{turn=!turn;loop=loop&&!turn;renderPrac()};
   $('pRate').onclick=()=>{const R=[1,0.75,0.5,0.25];rate=R[(R.indexOf(rate)+1)%R.length];try{player.setPlaybackRate(rate)}catch(e){}renderPrac()};
   $('pPlay').onclick=()=>playLine();
-  $('pPrev')&&($('pPrev').onclick=()=>{idx--;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)});
-  $('pNext')&&($('pNext').onclick=()=>{idx++;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)});
+  $('pPrev').onclick=()=>goLine(-1);$('pNext').onclick=()=>goLine(1);
   $('pRec').onclick=toggleRec;
   $('pHide').onclick=()=>{hideSub=!hideSub;revealed=false;try{localStorage.setItem('shadowing.hide',hideSub?'1':'0')}catch(e){}renderPrac()};
   $('pReveal')&&($('pReveal').onclick=()=>{revealed=true;renderPrac()});
   $('pEdit').onclick=()=>{editT=!editT;renderPrac()};$('pEditDone')&&($('pEditDone').onclick=()=>{editT=false;renderPrac()});
   $('v-practice').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.n.split(',');if(k==='s')l.start=Math.max(0,Math.min(l.end-0.5,+(l.start+ +d).toFixed(1)));else l.end=Math.max(l.start+0.5,+(l.end+ +d).toFixed(1));save();renderPrac()});
   $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
-  $('v-practice').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const x=rq[rpos];if(b.dataset.f==='1')rq.splice(Math.min(rq.length,rpos+4),0,x);
-    rpos++;if(rpos>=rq.length){stop();show('today');renderToday()}else openRev()});
-  $('v-practice').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>pick(b,()=>{const g=+b.dataset.g,x=rq[rpos];sched(l,g);bumpStreak();save();
-    if(g===1)rq.splice(Math.min(rq.length,rpos+4),0,x);
-    rpos++;if(rpos>=rq.length){stop();show('today');renderToday()}else openRev()}));
-  $('v-practice').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>pick(b,()=>{
-    const r=+b.dataset.r;sched(l,r+1);bumpStreak();
-    save();
-    editN=false;editT=false;revealed=false;if(idx<mat.lines.length-1){idx++;recUrl=null;renderPrac(true)}else{stop();show('material');renderMat()}
-  }));
+  $('v-practice').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>rateLine(l,+b.dataset.g,+b.dataset.g));
+  $('v-practice').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>rateLine(l,+b.dataset.r+1,+b.dataset.r));
 }
 async function toggleRec(){
   const msg=$('pMsg');
@@ -619,7 +621,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v34';
+const APPV='v35';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
