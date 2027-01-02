@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#F7F7F5,#121413);--card:light-dark(#fff,#1C1F1E);--line:light-dark(#E6E6E2,#2C302E);--ink:light-dark(#1A1A1A,#EDEDEA);--mute:light-dark(#5C5C5C,#A3A39E);--acc:#0F766E;--acc2:light-dark(#D7EFEA,#173B37);--hard:light-dark(#FDE7DC,#3D2219);--hardink:light-dark(#9A3412,#F4A57F);--star:#F59E0B;--starbg:light-dark(#FFFBEB,#2A2414)}
+:root{color-scheme:light dark;--act:light-dark(#0F766E,#5CC4B8);--bg:light-dark(#F7F7F5,#121413);--card:light-dark(#fff,#1C1F1E);--line:light-dark(#E6E6E2,#2C302E);--ink:light-dark(#1A1A1A,#EDEDEA);--mute:light-dark(#5C5C5C,#A3A39E);--acc:#0F766E;--acc2:light-dark(#D7EFEA,#173B37);--hard:light-dark(#FDE7DC,#3D2219);--hardink:light-dark(#9A3412,#F4A57F);--star:#F59E0B;--starbg:light-dark(#FFFBEB,#2A2414)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
 main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
@@ -74,9 +74,28 @@ nav button.on{background:var(--acc2);font-weight:700}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}.two .pri{margin:0;min-height:48px;border-radius:12px}.two .btn{min-height:48px}
 .ctl .btn{white-space:nowrap;display:flex;align-items:center;justify-content:center;padding:0 6px}
 @media(max-width:520px){.ctl .btn{flex-direction:column;font-size:14px;min-height:60px;gap:2px}.ctl .btn svg{margin:0!important}}
-.seg{padding:0;overflow:hidden}.seg .hd{display:flex}.seg .hd>button{border:0;background:none}.seg .so{flex:1;text-align:left;padding:14px 4px 14px 16px}.seg .so b{display:block;font-size:17px;line-height:1.4}.seg .sp{width:60px;flex:none;display:grid;place-items:center}
-.les h3{font-size:15px;margin:20px 0 4px}.les p{margin:0 0 8px;line-height:1.65}.les h3:first-child{margin-top:0}.seg .bd{padding:0 16px 16px}
 .gs{font-size:13px;font-weight:600;background:var(--hard);color:var(--hardink);border-radius:6px;padding:1px 7px;margin-left:6px}
+/* Learn: video and captions on the left, one module at a time on the right; one column on small screens */
+.les p{margin:0;line-height:1.65}.les h3{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.steps{display:flex;gap:4px;margin:0 0 10px}.steps button{flex:1;height:28px;border:0;background:none;padding:11px 0;border-radius:6px}.steps i{display:block;height:6px;border-radius:3px;background:var(--line)}.steps .past i{background:light-dark(#8CC7BF,#2C6B64)}.steps .on i{background:var(--act)}
+.mod h2{font-size:26px;line-height:1.3;margin:2px 0 10px}.mod .key{font-size:19px;line-height:1.55;font-weight:500}.mod section{margin-top:24px}
+.vocab{display:grid;gap:8px}.vc{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 4px 12px 14px}.vc>div{flex:1}.vc b{display:block;font-size:18px;line-height:1.35}.vc span{display:block;line-height:1.5}.vc .ex{font-size:15px;margin-top:6px}
+.ib{border:0;background:none;width:44px;min-height:44px;display:grid;place-items:center;color:var(--act);flex:none;align-self:flex-start}
+.ask{background:var(--acc2);border-radius:14px;padding:16px}.ask h3{color:inherit}.ask .qq{font-size:18px;font-weight:600;line-height:1.5}.ask .two .btn{border:0}
+.ic{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;line-height:1.3}.ic svg{flex:none}
+.caps .txt{display:flex;gap:10px;padding:10px 12px;flex-wrap:wrap}.caps .txt>.mute{flex:none;line-height:24px;width:3em}.caps .txt>br{display:none}.caps .txt>.tx{flex:1}.caps .txt>.nw,.caps .txt>.note{width:100%;margin-top:0}
+.ans{margin-top:14px;border-top:1px solid light-dark(#0002,#fff2);padding-top:14px}.expl{display:grid;gap:16px;margin-top:16px}.expl h3{margin-bottom:2px}
+.toc{display:grid;gap:4px}.toc button{display:flex;gap:10px;align-items:baseline;text-align:left;border:0;background:none;border-radius:10px;padding:10px 8px;min-height:44px;line-height:1.4}.toc button:hover{background:var(--card)}.toc .mute{flex:none;width:3.2em;font-variant-numeric:tabular-nums}.toc span:last-child{flex:1}
+.mnav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:20px;z-index:3}.mnav .pri{margin:0;width:auto;min-height:48px;padding:0 20px;border-radius:12px}.mnav .btn{min-height:48px}.mnav .btn:disabled{opacity:.4}
+.caps{margin-top:24px}.caps .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.caps .line{margin-bottom:6px}.caps mark{background:none;color:inherit;font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--act);text-underline-offset:4px}
+@media(min-width:900px){
+main.lrn{max-width:1400px;height:100vh;height:100dvh;padding:12px 24px 0;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,min(46%,82vh)) minmax(0,1fr);column-gap:32px}
+.lrn #ph{grid-area:1/1;padding-left:48px;display:flex;align-items:center;gap:14px;margin-bottom:4px}.lrn #ph h2{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lrn #ph .link{flex:none}
+.lrn #playerWrap{grid-area:2/1;position:static;padding:0}.lrn #v-material,.lrn .les{display:contents}
+.lrn #v-material>.tabs{grid-area:1/2;width:280px;justify-self:end;margin:0 0 8px}.lrn #v-material>.tabs button{min-height:36px}
+.lrn .caps{grid-area:3/1;margin:0;display:flex;flex-direction:column}.lrn .cl{overflow-y:auto;flex:1;padding-bottom:16px}
+.lrn .mod{grid-area:2/2/4/3;display:flex;flex-direction:column}.lrn .mb{overflow-y:auto;flex:1;padding:0 8px 8px 0}.lrn .mnav{margin:0;position:static;border-top:1px solid var(--line)}}
+@media(min-width:1180px){.lrn .vocab,.lrn .toc{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.lrn .vc{height:100%}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
 </head>
@@ -145,7 +164,7 @@ nav button.on{background:var(--acc2);font-weight:700}
   <button data-go="add">+ Add</button>
   <button data-go="settings">Settings</button>
 </nav>
-<script src="lessons.js?v=40"></script>
+<script src="lessons.js?v=41"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
@@ -370,6 +389,7 @@ let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=fa
 
 function show(v){const changed=view!==v;view=v;setCover();if(v!=='practice')revMode=false;
   for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v);
+  document.querySelector('main').classList.toggle('lrn',v==='material'&&learn&&!!lesson(mat));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice'&&!revMode)&&b.dataset.go==='library'||v==='practice'&&revMode&&b.dataset.go==='today'));
   const vid=v==='material'||v==='practice'||v==='review';
   $('playerWrap').classList.toggle('hid',!vid);$('ph').classList.toggle('hid',!vid);
@@ -452,17 +472,20 @@ function renderLib(){
   ${db.materials.map((m,k)=>`<button class="card" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left" data-m="${k}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/mqdefault.jpg" alt="" loading="lazy" style="width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000"><span style="min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(m.title)}</b><span class="mute">${lesson(m)?'<b class="ok">Learn</b> · ':''}${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></span></button>`).join('')}`;
   $('v-library').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mat=db.materials[+b.dataset.m];openLesson();show('material');renderMat()});
 }
-const lineHTML=(l,i,hide)=>`<div data-li="${i}" class="card line${l.star?' starred':''}"${hide?' style="display:none"':''}><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?noteBrief(l.note):''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`;
+const lineHTML=(l,i,hide,P)=>`<div data-li="${i}" class="card line${l.star?' starred':''}"${hide?' style="display:none"':''}><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${P?`<span class="tx">${markText(l.text,P)}</span>`:esc(l.text)}${l.note?noteBrief(l.note):''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`;
 // Learn page: a lesson in lessons.js explains a video segment by segment, above the sentences of each segment.
 const lesson=m=>{const L=window.LESSONS;return m&&L&&Object.hasOwn(L,m.id)&&m.lines.length?L[m.id]:null};
-let learn=true,seg=0,segAll=false,ansOn=false,segT=null,segOn='';
+let learn=true,seg=-1,ansOn=false,segT=null,segOn='';
 const segEnd=(L,k)=>L.segs[k+1]?L.segs[k+1].at:L.end;
 const segOf=(L,t)=>{let k=0;L.segs.forEach((s,i)=>{if(t>=s.at-0.6)k=i});return k};
-function openLesson(){afterReady=null;learn=true;segAll=false;ansOn=false;const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:0}
-function setSeg(k){seg=k;segAll=false;if(k>=0)ls('shadowing.seg.'+mat.id,String(k))}
-function toSeg(){const e=$('v-material').querySelector(`[data-seg="${seg}"]`);if(e)window.scrollTo(0,e.getBoundingClientRect().top+scrollY-$('playerWrap').offsetHeight-8)}
+// seg -1 is the overview; 0 and up are the modules.
+function openLesson(){afterReady=null;learn=true;ansOn=false;const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:-1}
+function setSeg(k){seg=k;ansOn=false;ls('shadowing.seg.'+mat.id,String(k))}
+function goSeg(k){const L=lesson(mat);if(!L||k<-1||k>=L.segs.length)return;stop();setSeg(k);renderMat();
+  const v=$('v-material'),t=v.querySelector('.mod');v.querySelector('.mb').scrollTop=0;if(!wide())window.scrollTo(0,t.getBoundingClientRect().top+scrollY-$('playerWrap').offsetHeight-8);t.querySelector('h2').focus({preventScroll:true})}
+const wide=()=>matchMedia('(min-width:900px)').matches;
 function endSeg(){clearInterval(segT);segT=null;segOn='';want=null;segIcons()}
-function segIcons(){document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play.split(',')[0]===segOn;if(b.classList.contains('sp')){b.innerHTML=on?PAUSE:PLAY;b.setAttribute('aria-label',(on?'停止第 ':'播放第 ')+(+b.dataset.play.slice(1).split(',')[0]+1)+' 段')}else b.textContent=on?'停止':b.dataset.t})}
+function segIcons(){document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play.split(',')[0]===segOn;b.innerHTML=(on?PAUSE:PLAY)+(b.dataset.t?`<span>${on?'停止':esc(b.dataset.t)}</span>`:'');if(!b.dataset.t)b.setAttribute('aria-label',on?'停止':'聽影片裡這一句')})}
 // Plays one stretch of the video and pauses at its end. Seeking away by hand leaves the video to the viewer.
 function playSeg(key,a,b){
   if(segOn===key){stop();return}
@@ -473,22 +496,41 @@ function playSeg(key,a,b){
     if(!in_){if(st===1&&t>=a-0.8&&t<b){in_=true;if(want===w)want=null}return}
     if(t>=b&&t<b+2){try{player.pauseVideo()}catch(e){}endSeg()}else if(t<a-2||t>=b+2||st===0)endSeg()},200)}
 const PLAY='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>',PAUSE='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
-function segBody(L,k){const s=L.segs[k],x=mat.lines.map((l,i)=>[l,i]).filter(([l])=>segOf(L,l.start)===k),st=x.filter(([l])=>l.star),v=segAll?x:st;
-  return`<div class="bd"><h3>這段在講什麼</h3><p>${esc(s.m)}</p>${s.x?`<p class="mute">字幕可能有錯：${esc(s.x)}</p>`:''}
-  <h3>片語</h3>${s.p.map(p=>`<span class="nt"><span class="w" lang="en">${esc(p[0])}</span><span>${esc(p[1])}</span><span class="ex"><span lang="en">${esc(p[2])}</span><span class="mute">${esc(p[3])}</span></span></span>`).join('')}
-  ${s.tone?`<h3>語氣${s.tone[1]?'<span class="gs">推測</span>':''}</h3><p>${esc(s.tone[0])}</p>`:''}${s.c?`<h3>文化背景</h3><p>${esc(s.c)}</p>`:''}
-  <h3>練這段的句子</h3>${v.length?v.map(([l,i])=>lineHTML(l,i)).join(''):'<p class="mute">這段還沒有星號句。打開全部句子，挑幾句標星號來練。</p>'}
-  ${x.length>st.length?`<button class="btn" id="segAll" style="width:100%">${segAll?'只看星號句':`看全部 ${x.length} 句`}</button>`:''}</div>`}
-function learnHTML(L){const o=seg;return`<div class="les"><section class="card" style="padding:16px"><h3>先知道情境</h3><p>${esc(L.about)}</p>${L.note?`<p class="mute">${esc(L.note)}</p>`:''}<h3>帶著問題聽</h3><p>${esc(L.q)}</p>
-  <button class="pri" style="margin-top:4px" data-play="all,${L.play[0]},${L.play[1]}" data-t="${esc(L.play[2])}">${esc(L.play[2])}</button>${ansOn?`<p style="margin:12px 0 0"><b>答案：</b>${esc(L.a)}</p>`:'<button class="link ok" id="lAns">看答案</button>'}</section>
-  <h3 style="margin-bottom:8px">分段解說</h3>${L.segs.map((s,k)=>`<section class="card seg" data-seg="${k}"><div class="hd"><button class="so" data-open="${k}" aria-expanded="${o===k}"><b>${k+1}. ${esc(s.t)}</b><span class="mute">${fmt(s.at)} 到 ${fmt(segEnd(L,k))}</span></button><button class="sp ok" data-play="s${k},${s.at},${segEnd(L,k)}" aria-label="播放第 ${k+1} 段">${PLAY}</button></div>${o===k?segBody(L,k):''}</section>`).join('')}</div>`}
+// Finds a phrase in the captions, allowing other word forms: "hang around" also finds "hanging around".
+function findPhrase(text,p){
+  const W=[...text.matchAll(/[\p{L}\p{N}'’]+/gu)].map(m=>({w:nz(m[0]),a:m.index,b:m.index+m[0].length})),Q=(p[4]||p[0]).split(/[^\p{L}\p{N}'’]+/u).map(nz).filter(Boolean);
+  const eq=(w,q)=>w===q||q.length>3&&w.length>3&&w.slice(0,Math.max(4,q.length-2))===q.slice(0,Math.max(4,q.length-2));
+  for(let i=0;i+Q.length<=W.length;i++)if(Q.every((q,k)=>eq(W[i+k].w,q)))return[W[i].a,W[i+Q.length-1].b];
+  return null}
+function markText(text,P){const R=P.map(p=>findPhrase(text,p)).filter(Boolean).sort((a,b)=>a[0]-b[0]);let o='',at=0;
+  for(const[a,b]of R){if(a<at)continue;o+=esc(text.slice(at,a))+'<mark>'+esc(text.slice(a,b))+'</mark>';at=b}
+  return o+esc(text.slice(at))}
+const dur=s=>s<55?`${Math.round(s)} 秒`:`約 ${Math.round(s/60)} 分鐘`;
+function capsHTML(x,P){const n=x.filter(([l])=>l.star).length,v=starOnly?x.filter(([l])=>l.star):x;
+  return`<div class="caps"><div class="ch"><span class="mute">${seg<0?'全部字幕':'這段的字幕'}，點一句就能練</span><button class="link ok" id="capStar" aria-pressed="${starOnly}">${starOnly?`看全部 ${x.length} 句`:`只看星號（${n}）`}</button></div>
+  <div class="cl">${v.length?v.map(([l,i])=>lineHTML(l,i,false,P)).join(''):'<p class="mute">這段還沒有星號句。看全部字幕，挑幾句標星號來練。</p>'}</div></div>`}
+function learnHTML(L){const k=seg,s=L.segs[k],n=L.segs.length,all=mat.lines.map((l,i)=>[l,i]),x=s?all.filter(([l])=>segOf(L,l.start)===k):all,
+    bar=`<div class="steps" role="group" aria-label="進度">${[-1,...L.segs.keys()].map(i=>`<button data-seg="${i}" class="${i===k?'on':i<k?'past':''}" aria-label="${i<0?'總覽':`第 ${i+1} 段：${esc(L.segs[i].t)}`}" title="${i<0?'總覽':`${i+1}. ${esc(L.segs[i].t)}`}"${i===k?' aria-current="step"':''}><i></i></button>`).join('')}</div>`,
+    ask=(q,a,key,from,to,t,more)=>`<section class="ask"><h3>帶著問題聽</h3><p class="qq">${esc(q)}</p><div class="two"><button class="pri ic" data-play="${key},${from},${to}" data-t="${esc(t)}"></button><button class="btn" id="lAns" aria-expanded="${ansOn}">${ansOn?'收起答案':s?'聽完了，看解說':'看答案'}</button></div>
+      ${ansOn?`<div class="ans"><p><b>答案：</b>${esc(a)}</p>${more||''}</div>`:''}</section>`;
+  const body=s?`<p class="mute">第 ${k+1} 段，共 ${n} 段 · ${fmt(s.at)} 到 ${fmt(segEnd(L,k))}</p><h2 tabindex="-1">${esc(s.t)}</h2><p class="key">${esc(s.k)}</p>
+      <section><h3>先認識這 ${s.p.length} 個片語</h3><div class="vocab">${s.p.map((p,i)=>{const f=x.find(([l])=>findPhrase(l.text,p));return`<div class="vc"><div><b lang="en">${esc(p[0])}</b><span>${esc(p[1])}</span><span class="ex mute"><span lang="en">${esc(p[2])}</span>${esc(p[3])}</span></div>${f?`<button class="ib" data-play="p${i},${f[0].start},${f[0].end}"></button>`:''}</div>`}).join('')}</div></section>
+      ${ask(s.q,s.a,'s'+k,s.at,segEnd(L,k),`聽這段（${dur(segEnd(L,k)-s.at)}）`,`<div class="expl"><div><h3>這段在講什麼</h3><p>${esc(s.m)}</p></div>${s.tone?`<div><h3>語氣${s.tone[1]?'<span class="gs">推測</span>':''}</h3><p>${esc(s.tone[0])}</p></div>`:''}${s.c?`<div><h3>文化背景</h3><p>${esc(s.c)}</p></div>`:''}${s.x?`<div><h3>字幕可能有錯</h3><p>${esc(s.x)}</p></div>`:''}</div>`)}`
+    :`<p class="mute">總覽</p><h2 tabindex="-1">先知道這支影片在講什麼</h2><p>${esc(L.about)}</p>${L.note?`<p class="mute" style="margin-top:8px">${esc(L.note)}</p>`:''}
+      ${ask(L.q,L.a,'all',L.play[0],L.play[1],L.play[2])}
+      <section><h3>分成 ${n} 段，一次學一段</h3><div class="toc">${L.segs.map((g,i)=>`<button data-seg="${i}"><span class="mute">${fmt(g.at)}</span><span>${i+1}. ${esc(g.t)}</span></button>`).join('')}</div></section>`;
+  const st=x.find(([l])=>l.star)||x[0];
+  return`<div class="les"><div class="mod">${bar}<div class="mb">${body}</div><div class="mnav"><button class="btn" data-seg="${k-1}" ${k<0?'disabled':''}>‹ 上一段</button>${s&&st?`<button class="btn" id="segPrac" data-i="${st[1]}">練這段的句子</button>`:'<span></span>'}<button class="pri" data-seg="${k+1}" ${k===n-1?'disabled style="opacity:.4"':''}>${k<0?'開始第 1 段':'下一段'} ›</button></div></div>${capsHTML(x,s?s.p:L.segs.flatMap(g=>g.p))}</div>`}
 function bindLearn(){const v=$('v-material');
   $('mLearn').onclick=()=>{learn=true;renderMat()};$('mSent').onclick=()=>{learn=false;renderMat()};
   if(!learn)return;segIcons();
-  $('lAns')&&($('lAns').onclick=()=>{ansOn=true;renderMat()});
-  $('segAll')&&($('segAll').onclick=()=>{segAll=!segAll;renderMat()});
-  v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const k=+b.dataset.open;setSeg(seg===k?-1:k);renderMat();if(seg>=0)toSeg();v.querySelector(`[data-open="${k}"]`).focus({preventScroll:true})});
+  const keep=f=>{const a=v.querySelector('.mb').scrollTop,c=v.querySelector('.cl').scrollTop,y=scrollY;f();renderMat();v.querySelector('.mb').scrollTop=a;v.querySelector('.cl').scrollTop=c;window.scrollTo(0,y)};
+  $('lAns').onclick=()=>{keep(()=>{ansOn=!ansOn});$('lAns').focus({preventScroll:true});if(ansOn&&wide())v.querySelector('.mb').scrollTop+=v.querySelector('.ask').getBoundingClientRect().top-v.querySelector('.mb').getBoundingClientRect().top};
+  $('capStar').onclick=()=>keep(()=>{starOnly=!starOnly});
+  v.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>goSeg(+b.dataset.seg));
   v.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const[k,x,y]=b.dataset.play.split(',');playSeg(k,+x,+y)})}
+document.addEventListener('keydown',e=>{if(view!=='material'||!learn||!lesson(mat)||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||document.body.classList.contains('menu'))return;
+  if(e.key==='ArrowRight')goSeg(seg+1);else if(e.key==='ArrowLeft')goSeg(seg-1)});
 function renderMat(){
   applySmooth();
   if(!mat)return show('library');
@@ -512,7 +554,7 @@ function renderMat(){
   show('material');loadVideo(mat.id,afterReady);matNow=-1;
   if(L)bindLearn();
   $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{endSeg();idx=+b.dataset.i;revealed=false;show('practice');renderPrac(true)});
-  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
+  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();const c=on&&$('v-material').querySelector('.cl'),m=on&&$('v-material').querySelector('.mb'),a=c?c.scrollTop:0,d=m?m.scrollTop:0,y=scrollY;renderMat();if(on){$('v-material').querySelector('.cl').scrollTop=a;$('v-material').querySelector('.mb').scrollTop=d;window.scrollTo(0,y)}});
   if(on)return;
   $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
   $('mSmooth')&&($('mSmooth').onclick=()=>smooth(mat.id));
@@ -688,7 +730,7 @@ function renderPrac(play){
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Fix timing or sentence breaks for this line" style="border:0;background:none;padding:0 12px 0 0;min-height:44px;display:flex;align-items:center;gap:6px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fix line</button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
   ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>${fillHTML(l)}`:''}${(L=>L&&L.segs[segOf(L,l.start)]?`<details class="card"><summary>忘了意思？看這段大意</summary><p style="margin:8px 0 0">${esc(L.segs[segOf(L,l.start)].m)}</p></details>`:'')(lesson(mat))}`;
   show('practice');setCover();bindDict();$('pRetry')&&($('pRetry').onclick=()=>fillNotes(true));if(!fBusy)setTimeout(fillNotes,0);loadVideo(mat.id,play?()=>playLine():null);
-  $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{const L=lesson(mat),k=L&&learn?segOf(L,mat.lines[idx].start):-1;if(k>=0&&k!==seg)setSeg(k);show('material');renderMat();if(k>=0)toSeg()}};
+  $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{const L=lesson(mat),k=L&&learn?segOf(L,mat.lines[idx].start):-1;if(k>=0&&k!==seg)setSeg(k);show('material');renderMat()}};
   $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
   const openN=()=>{editN=true;renderPrac();$('pNote')&&$('pNote').focus()};
@@ -735,7 +777,8 @@ setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0
   if(j===matNow&&(!el||el.classList.contains('now')))return;
   $('v-material').querySelectorAll('.line.now').forEach(e=>e.classList.remove('now'));matNow=j;
   if(!el)return;el.classList.add('now');
-  if(st===1&&!(learn&&lesson(mat))&&el.offsetParent){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
+  if(st===1&&learn&&lesson(mat)){const c=el.closest('.cl');if(c&&wide())c.scrollTo({top:el.offsetTop-c.offsetTop-c.clientHeight*0.3,behavior:'smooth'})}
+  else if(st===1&&el.offsetParent){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
 },300);
 function stop(){clearInterval(timer);timer=null;endSeg();try{player.pauseVideo()}catch(e){}}
 function playLine(){
@@ -801,7 +844,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v40';
+const APPV='v41';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
