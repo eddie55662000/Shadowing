@@ -156,6 +156,7 @@ main.lrn{max-width:1400px;height:100vh;height:100dvh;padding:12px 24px 0;display
 </section>
 <section id="v-material" class="hid"></section>
 <section id="v-practice" class="hid"></section>
+<section id="v-more" class="hid"></section>
 <section id="v-review" class="hid"></section>
 </main>
 <button id="menuB" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -166,7 +167,7 @@ main.lrn{max-width:1400px;height:100vh;height:100dvh;padding:12px 24px 0;display
   <button data-go="add">+ Add</button>
   <button data-go="settings">Settings</button>
 </nav>
-<script src="lessons.js?v=43"></script>
+<script src="lessons.js?v=44"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
@@ -371,18 +372,19 @@ async function smooth(id,auto){
   sjobs.delete(id);
   if(err&&!job.k){smsg.set(id,err);refreshMat(id);return}
   if(err){const q=P.length?P.at(-1).c+1:0;let s=q;for(let i=q;i<T.length;i++)if(T[i].e!==null){P.push({a:s,b:i,c:i,text:T.slice(s,i+1).map(t=>t.x).join(' ')});s=i+1}}
-  sdone.set(id,{P,key:wordKey(T),bad,err});if(!pracOn()&&view!=='review'){applySmooth();refreshMat(id)}}
+  sdone.set(id,{P,key:wordKey(T),bad,err});if(!busy()){applySmooth();refreshMat(id)}}
+const busy=()=>view==='practice'||view==='review'||pracOn()&&(rec||editN||editT||segOn||dPlaying()||dict&&(dtyped||dres));
 function applySmooth(){
-  for(const[id,d]of[...sdone]){sdone.delete(id);const m=db.materials.find(x=>x.id===id);if(!m)continue;
+  for(const[id,d]of[...sdone]){if(busy()&&mat&&mat.id===id)continue;sdone.delete(id);const m=db.materials.find(x=>x.id===id);if(!m)continue;const at=mat===m&&m.lines[idx]?m.lines[idx].start:-1;
     const T=tokens(m.lines);if(wordKey(T)!==d.key){smsg.set(id,'The subtitles changed while Gemini was working. Try again.');continue}
     // Times inside a re-cut line are estimates; the original captions have closer ones.
     const pre=m.pre&&m.pre.length&&Math.abs(m.pre[0].start-m.lines[0].start)<0.3?tokens(m.pre):null;
     if(pre&&wordKey(pre)===d.key)T.forEach((t,i)=>{const q=pre[i];if(t.s===null){t.a=q.a;t.s=q.s}if(t.e===null){t.b=q.b;t.e=q.e}});
     if(!m.pre)m.pre=m.lines;
-    m.lines=remake(m.lines,T,d.P);m.tv=3;if(d.bad)delete m.ai;else m.ai=1;m.u=Date.now();
+    m.lines=remake(m.lines,T,d.P);if(at>=0){idx=Math.max(0,m.lines.findLastIndex(l=>l.start<=at+0.05));recUrl=null;revealed=false}m.tv=3;if(d.bad)delete m.ai;else m.ai=1;m.u=Date.now();
     smsg.set(id,d.bad?`Some parts could not be re-cut and were left as they were.${d.err?' '+d.err:''}`:`Done. The subtitles are now ${m.lines.length} full sentences.`);
     try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}clearTimeout(syncT);syncT=setTimeout(()=>sync(),4000)}}
-function refreshMat(id){if(view==='material'&&mat&&mat.id===id){mat=db.materials.find(x=>x.id===id)||mat;const y=scrollY;renderMat();window.scrollTo(0,y)}else if(view==='library')renderLib();else if(view==='today')renderToday()}
+function refreshMat(id){if(view==='material'&&mat&&mat.id===id){mat=db.materials.find(x=>x.id===id)||mat;const y=scrollY,f=document.activeElement,k=f&&$('v-practice').contains(f)&&f.id,a=f&&f.selectionStart,b=f&&f.selectionEnd;renderMat();if(k&&$(k)){$(k).focus({preventScroll:true});if(a!=null)try{$(k).setSelectionRange(a,b)}catch(e){}}window.scrollTo(0,y)}else if(view==='library')renderLib();else if(view==='today')renderToday()}
 function smoothHTML(m){const j=sjobs.get(m.id),s=smsg.get(m.id);if(!m.lines.length||jobs.has(m))return'';
   if(j)return`<p class="card" role="status">Gemini is joining the subtitles into full sentences${j.n>1?` (part ${Math.min(j.k+1,j.n)} of ${j.n})`:''}. You can keep practising.</p>`;
   const t=s==='key'?'<p class="mute" style="margin:0 0 8px">Save your Gemini key first. <button class="link ok" data-go="settings">Open Settings</button></p>':s?`<p class="mute" role="status" style="margin:0 0 8px">${esc(s)}</p>`:'';
@@ -390,7 +392,7 @@ function smoothHTML(m){const j=sjobs.get(m.id),s=smsg.get(m.id);if(!m.lines.leng
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
 function show(v){const changed=view!==v;view=v;setCover();setSub();if(v!=='practice')revMode=false;
-  for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v&&!(s==='practice'&&inLearn()));
+  for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v&&!(s==='practice'&&pracOn()));$('v-more').classList.toggle('hid',v!=='material'||inLearn());
   document.querySelector('main').classList.toggle('lrn',v==='material'&&learn&&!!lesson(mat));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice'&&!revMode)&&b.dataset.go==='library'||v==='practice'&&revMode&&b.dataset.go==='today'));
   const vid=v==='material'||v==='practice'||v==='review';
@@ -442,10 +444,11 @@ function recut(k,w){const L=mat.lines,c=revMode?rq[rpos]:null;
       rq=rq.filter(x=>x===c||x.m!==mat||x.i!==k||x.re===c||c.re===x);rpos=rq.indexOf(c)}
     idx=k}
   else{const y=splitLine(L[k],w);if(!y)return;L.splice(k+1,0,y);if(c)rq.forEach(x=>{if(x.m===mat&&x.i>k)x.i++})}
-  recUrl=null;save();renderPrac(true)}
+  recUrl=null;save();if(view==='material')renderMat();renderPrac(true)}
 function goLine(d){
   if(revMode){rpos+=d;if(rpos>=rq.length){stop();show('today');renderToday()}else openRev();return}
-  idx+=d;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)}
+  const R=capLines(lesson(mat)),n=R[R.indexOf(idx)+d];if(n===undefined)return;
+  idx=n;revealed=false;editT=false;editN=false;recUrl=null;renderPrac(true)}
 function startRev(list,free){revFree=!!free;rq=list.slice();rpos=0;if(!rq.length)return;revMode=true;openRev()}
 function openRev(){const x=rq[rpos];mat=x.m;idx=x.i;revealed=false;editN=false;editT=false;recUrl=null;renderPrac(true)}
 function renderToday(){
@@ -479,11 +482,13 @@ const lineHTML=(l,i,hide)=>`<div data-li="${i}" class="card line${l.star?' starr
 const lesson=m=>{const L=window.LESSONS;return m&&L&&Object.hasOwn(L,m.id)&&m.lines.length?L[m.id]:null};
 let learn=true,seg=-1,ansOn=false,zhOn=false,picks=[],capOpen=false,ldict=false,subLift=false,segT=null,segOn='';
 // On the Learn page the practice panel sits beside the lesson and covers only the lines of the open part.
-const inLearn=()=>view==='material'&&learn&&!!lesson(mat),pracOn=()=>view==='practice'||inLearn();
+// Without a lesson open, the same panel is the Sentences page and covers every line, or only the starred ones.
+const inLearn=()=>view==='material'&&learn&&!!lesson(mat),inSent=()=>view==='material'&&!!mat&&mat.lines.length>0&&!inLearn(),pracOn=()=>view==='practice'||inLearn()||inSent();
+const starF=()=>starOnly&&mat.lines.some(l=>l.star);
 const segEnd=(L,k)=>L.segs[k+1]?L.segs[k+1].at:L.end;
 const segOf=(L,t)=>{let k=0;L.segs.forEach((s,i)=>{if(t>=s.at-0.6)k=i});return k};
 // seg -1 is the overview; 0 and up are the modules.
-function openLesson(){afterReady=null;learn=true;freshMod();const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:-1}
+function openLesson(){stop();afterReady=null;learn=true;listOpen=false;freshMod();dkey='';const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:-1}
 function freshMod(){ansOn=false;zhOn=false;picks=[];capOpen=false;ldict=dict=false;revealed=editN=editT=false;recUrl=null;idx=-1;subLift=false}
 function setSeg(k){seg=k;freshMod();ls('shadowing.seg.'+mat.id,String(k))}
 function goSeg(k){const L=lesson(mat);if(!L||k<-1||k>=L.segs.length)return;stop();setSeg(k);renderMat();
@@ -510,11 +515,15 @@ function findPhrase(text,p){
 const dur=s=>s<55?`${Math.round(s)} sec`:`${Math.round(s/60)} min`;
 // Subtitles in Learn stay hidden until asked for. L.sub covers the ones burned into the picture.
 function setSub(){const L=inLearn()?lesson(mat):null,b=$('subCover');b.classList.toggle('hid',!(L&&L.sub&&!capOpen&&!revealed&&!subLift&&$('cover').classList.contains('hid')));if(L&&L.sub)b.style.height=(1-L.sub)*100+'%'}
-const capLines=L=>mat.lines.map((l,i)=>i).filter(i=>seg<0||segOf(L,mat.lines[i].start)===seg);
+const capLines=L=>mat.lines.map((l,i)=>i).filter(i=>!L||!learn?!starF()||mat.lines[i].star||i===idx:seg<0||segOf(L,mat.lines[i].start)===seg);
 // Keeps the panel on a line of the open part.
-function fitIdx(){const L=lesson(mat),R=capLines(L);if(!R.includes(idx))idx=seg<0?R.find(i=>mat.lines[i].start>=L.play[0]-0.6)??0:R[0]??0;return R}
+function fitIdx(){const L=inLearn()?lesson(mat):null;
+  if(!L&&!mat.lines[idx]){const t=+ls('shadowing.line.'+mat.id),i=t?mat.lines.findLastIndex(l=>l.start<=t+0.05):0;idx=-1;const S=capLines(L);idx=S.find(j=>j>=i)??S[0]}
+  const R=capLines(L);if(!R.includes(idx))idx=seg<0?R.find(i=>mat.lines[i].start>=L.play[0]-0.6)??0:R[0]??0;return R}
 $('subCover').onclick=()=>{capOpen=true;setSub();renderPrac()};
-function goPrac(i){endSeg();idx=i;revealed=false;show('practice');renderPrac(true)}
+function swTab(v){stop();learn=v;ldict=dict=revealed=editN=editT=false;recUrl=null;dkey='';renderMat()}
+// Opens line i on the Sentences page.
+function goPrac(i){if(inLearn())swTab(false);endSeg();idx=i;revealed=editN=editT=false;recUrl=null;if(starF()&&!mat.lines[i].star){starOnly=false;renderMat()}renderPrac(true);window.scrollTo(0,0)}
 function learnHTML(L){const k=seg,s=L.segs[k],n=L.segs.length,g=s||L,z=zhOn?g.zh:null,v=f=>z&&z[f]||g[f],
     bar=`<div class="steps" role="group" aria-label="Progress">${[-1,...L.segs.keys()].map(i=>{const t=esc(i<0?'Overview':`Part ${i+1}: ${L.segs[i].t}`);return`<button data-seg="${i}" class="${i===k?'on':i<k?'past':''}" aria-label="${t}" title="${t}"${i===k?' aria-current="step"':''}><i></i></button>`}).join('')}</div>`,
     shift=(k+2)%g.o.length,order=g.o.map((_,i)=>(i+shift)%g.o.length),right=picks.includes(0),last=picks.at(-1),
@@ -531,8 +540,8 @@ function learnHTML(L){const k=seg,s=L.segs[k],n=L.segs.length,g=s||L,z=zhOn?g.zh
   const C=s?capLines(L):[],st=C.find(i=>mat.lines[i].star)??C[0];
   return`<div class="les"><div class="mod">${bar}<div class="mb">${body}</div><div class="mnav"><button class="btn" data-seg="${k-1}" ${k<0?'disabled':''}>‹ Back</button>${st!==undefined?`<button class="btn" id="segPrac" data-i="${st}">Practise these lines</button>`:'<span></span>'}<button class="pri" data-seg="${k+1}" ${k===n-1?'disabled style="opacity:.4"':''}>${k<0?'Start part 1':'Next'} ›</button></div></div></div>`}
 function bindLearn(){const v=$('v-material');
-  $('mLearn').onclick=()=>{learn=true;renderMat()};$('mSent').onclick=()=>{learn=false;renderMat()};
-  if(!learn)return;segIcons();renderPrac();
+  $('mLearn').onclick=()=>learn||swTab(true);$('mSent').onclick=()=>learn&&swTab(false);
+  if(!learn)return;segIcons();
   const mb=()=>v.querySelector('.mb'),keep=f=>{const a=mb().scrollTop,y=scrollY;f();renderMat();mb().scrollTop=a;window.scrollTo(0,y)};
   // Brings the question and its explanation into view once the answer is known.
   const toAsk=()=>{const q=v.querySelector('.ask').getBoundingClientRect();if(wide())mb().scrollTop+=q.top-mb().getBoundingClientRect().top};
@@ -546,15 +555,14 @@ document.addEventListener('keydown',e=>{if(view!=='material'||!learn||!lesson(ma
 function renderMat(){
   applySmooth();
   if(!mat)return show('library');
-  $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2><span class="mute" id="ln"></span>`;
-  const L=lesson(mat),on=L&&learn;
-  $('v-material').innerHTML=`${L?`<div class="tabs" role="group" aria-label="View"><button id="mLearn" class="${on?'on':''}" aria-pressed="${!!on}">Learn</button><button id="mSent" class="${on?'':'on'}" aria-pressed="${!on}">Sentences</button></div>`:''}${on?learnHTML(L):`
-  <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><button class="btn${starOnly?' on':''}" id="mStarF" style="min-height:40px;display:flex;align-items:center;gap:6px;padding:0 12px"><span style="color:var(--star);display:flex">${STAR}</span> Starred only (${mat.lines.filter(l=>l.star).length})</button></div>
-  ${starOnly&&!mat.lines.some(l=>l.star)?'<p class="mute">No starred sentences yet. Tap the star on a line to add it.</p>':''}
+  $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2>${lesson(mat)&&learn?'<span class="mute" id="ln"></span>':''}`;
+  const L=lesson(mat),on=L&&learn,S=mat.lines.filter(l=>l.star).length,sf=starF();
+  $('v-material').innerHTML=`${L?`<div class="tabs" role="group" aria-label="View"><button id="mLearn" class="${on?'on':''}" aria-pressed="${!!on}">Learn</button><button id="mSent" class="${on?'':'on'}" aria-pressed="${!on}">Sentences</button></div>`:''}${on?learnHTML(L):mat.lines.length?`<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="mute" id="ln"></span><button class="btn${sf?' on':''}" id="mStarF" aria-pressed="${sf}" ${S?'':'disabled'} style="flex:none;min-height:40px;display:flex;align-items:center;gap:6px;padding:0 12px"><span style="color:var(--star);display:flex">${STAR}</span> Starred only (${S})</button></div>`:''}`;
+  $('v-more').innerHTML=on?'':`
   ${jobs.has(mat)?`<p class="card" id="gProg">Gemini is listening to the video and writing subtitles...</p>`:mat.lines.length?'':`<p class="card" style="color:var(--hardink)">${esc(lastErr||'No subtitles yet. Use the button below to write them with Gemini, or paste a transcript.')}</p>`}
   <div id="smoothBox" style="margin-top:10px">${smoothHTML(mat)}</div>
-  <div style="margin-top:8px">${mat.lines.map((l,i)=>lineHTML(l,i,starOnly&&!l.star)).join('')}</div>
-  <details class="card" style="margin-top:16px" ${mat.lines.length?'':'open'}><summary>Fix timing, edit subtitles or delete video</summary>
+  ${mat.lines.length?`<details class="card" id="mList" style="margin-top:16px" ${listOpen?'open':''}><summary>${sf?`Starred sentences (${S})`:`All sentences (${mat.lines.length})`}</summary>${listOpen?`<div style="margin-top:8px">${mat.lines.map((l,i)=>lineHTML(l,i,sf&&!l.star)).join('')}</div>`:''}</details>`:''}
+  <details class="card" id="mFix" style="margin-top:8px" ${mat.lines.length?'':'open'}><summary>Fix timing, edit subtitles or delete video</summary>
   <b>Timing off?</b><p class="mute">Move every line earlier or later at once.</p>
   <div class="row"><button class="btn" data-sh="-1">−1s</button><button class="btn" data-sh="-0.5">−0.5s</button><button class="btn" data-sh="0.5">+0.5s</button><button class="btn" data-sh="1">+1s</button></div>
   <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
@@ -562,17 +570,20 @@ function renderMat(){
   ${mat.ai&&!sjobs.has(mat.id)?'<button class="btn" id="mSmooth" style="margin-top:12px;width:100%">Smooth into full sentences again</button>':''}
   ${mat.pre?'<button class="btn" id="eRaw" style="margin-top:12px;width:100%">Go back to the original caption lines</button><p class="mute">Lines were re-cut into full sentences. Going back restores the stars and notes from before that.</p>':''}
   <button class="btn" id="eGem" style="margin-top:12px;width:100%">Write subtitles with Gemini</button><p class="mute" id="eMsg"></p>
-  <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`}`;
-  show('material');loadVideo(mat.id,afterReady);matNow=-1;
+  <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`;
+  show('material');loadVideo(mat.id,afterReady);if(pracOn())renderPrac();else idx=-1;
   if(L)bindLearn();
-  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>goPrac(+b.dataset.i));
-  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
+  for(const v of['v-material','v-more'])$(v).querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>goPrac(+b.dataset.i));
+  $('v-more').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   if(on)return;
-  $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
+  $('mStarF')&&($('mStarF').onclick=()=>{stop();starOnly=!sf;revealed=editN=editT=false;recUrl=null;
+    if(starOnly&&!mat.lines[idx].star){const i=mat.lines.findIndex((l,i)=>i>idx&&l.star);idx=i<0?mat.lines.findIndex(l=>l.star):i}
+    renderMat();$('mStarF').focus({preventScroll:true})});
+  $('mList')&&($('mList').ontoggle=e=>{if(e.target.open!==listOpen){listOpen=e.target.open;renderMat();$('mList').querySelector('summary').focus({preventScroll:true})}});
   $('mSmooth')&&($('mSmooth').onclick=()=>smooth(mat.id));
   $('eSave').onclick=()=>{const raw=parseSubs($('eSubs').value);if(!raw.length)return;const n=tidyLines(raw)||raw,old=new Map(mat.lines.flatMap(l=>[[l.text,l],[l.start,l]]));n.forEach(x=>{const o=old.get(x.text)||old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});mat.lines=n;mat.tv=3;if(n!==raw)mat.pre=raw;else delete mat.pre;delete mat.ai;save();smooth(mat.id,true);renderMat()};
   $('eRaw')&&($('eRaw').onclick=()=>{mat.lines=mat.pre;delete mat.pre;delete mat.ai;mat.tv=3;save();renderMat()});
-  $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
+  $('v-more').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-more').querySelector('#mFix').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
@@ -720,13 +731,13 @@ function bindDict(){
   if(!dres&&document.activeElement===document.body)foc();
 }
 function renderPrac(play){
-  if(!mat||!inLearn()&&!mat.lines[idx])return show('library');
-  const lrn=inLearn(),R=lrn?fitIdx():null,l=mat.lines[idx];
-  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=(lrn?ldict:dpref)&&!l.dt;dkey=k;ssel=null;dErr='';dtyped='';dres=null;dsel=null;dhint=false}}
+  if(!mat||view!=='material'&&!mat.lines[idx])return show('library');
+  const lrn=inLearn(),emb=view==='material',R=emb?fitIdx():null,l=mat.lines[idx];
+  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play||!dkey)dict=(lrn?ldict:dpref)&&!l.dt;dkey=k;ssel=null;dErr='';dtyped='';dres=null;dsel=null;dhint=false}}
   const off=lrn?!capOpen:hideSub,hid=(off||revMode)&&!revealed;
-  if(lrn)$('ln').textContent=`Line ${R.indexOf(idx)+1} of ${R.length}`;
-  else $('ph').innerHTML=revMode?`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`
-  :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">‹ ${lesson(mat)&&learn?`Part ${segOf(lesson(mat),l.start)+1}`:esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
+  if(emb){$('ln').textContent=`Line ${R.indexOf(idx)+1} of ${R.length}`;
+    if(!lrn){ls('shadowing.line.'+mat.id,String(l.start));$('v-more').querySelectorAll('.line.now').forEach(e=>e.classList.remove('now'));$('v-more').querySelector(`[data-li="${idx}"]`)?.classList.add('now')}}
+  else $('ph').innerHTML=`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`;
   $('v-practice').classList.toggle('dict',dict);$('v-practice').classList.toggle('typing',dict&&!dres);
   $('v-practice').innerHTML=`<div class="tabs" role="group" aria-label="Practice step"><button id="tD" class="${dict?'on':''}" aria-pressed="${dict}">Dictate${l.dt?' <span class="ok" aria-label="done">✓</span>':''}</button><button id="tS" class="${dict?'':'on'}" aria-pressed="${!dict}">Shadow</button></div>
   ${dict?dictHTML(l):''}
@@ -739,12 +750,12 @@ function renderPrac(play){
   <p class="mute" id="pMsg"></p>
   <div class="sh">${revMode?`<label>How well did you catch and say it?</label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${[['Again',1],['Hard',2],['Good',3],['Easy',4]].map(([t,g])=>`<button class="btn rb g${g}${markOf(l).g===g?' picked':''}" aria-pressed="${markOf(l).g===g}" data-g="${g}" style="flex-direction:column;min-height:64px;gap:2px;display:flex;align-items:center;justify-content:center;padding:0 4px"><b>${t}</b><span class="mute" style="font-size:12px">${whenTxt(nextIv(baseOf(l),g).iv)}</span></button>`).join('')}</div>`
   :`<label>How did it go?</label><div class="row rate">${['Hard','OK','Easy'].map((t,i)=>`<button class="btn rb${i?'':' g1'}${markOf(l).g===i+1?' picked':''}" aria-pressed="${markOf(l).g===i+1}" data-r="${i+1}">${t}</button>`).join('')}</div>`}</div>
-  <div class="row" style="margin-top:14px"><button class="btn" id="pPrev" ${(revMode?rpos:lrn?R.indexOf(idx)>0:idx)?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${revMode||idx<(lrn?R.at(-1)??0:mat.lines.length-1)?'':'disabled'}>${revMode&&rpos===rq.length-1?'Finish':'Next ›'}</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="pPrev" ${(revMode?rpos:R.indexOf(idx)>0)?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${revMode||idx<(R.at(-1)??0)?'':'disabled'}>${revMode&&rpos===rq.length-1?'Finish':'Next ›'}</button></div>
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Fix timing or sentence breaks for this line" style="border:0;background:none;padding:0 12px 0 0;min-height:44px;display:flex;align-items:center;gap:6px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fix line</button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
   ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>${fillHTML(l)}`:''}${(L=>L&&L.segs[segOf(L,l.start)]?`<details class="card"><summary>Forgot what this part is about?</summary><p style="margin:8px 0 0">${esc(L.segs[segOf(L,l.start)].m)}</p></details>`:'')(lrn?null:lesson(mat))}`;
-  if(!lrn)show('practice');setCover();setSub();bindDict();$('pRetry')&&($('pRetry').onclick=()=>fillNotes(true));if(!fBusy)setTimeout(fillNotes,0);if(!lrn||play)loadVideo(mat.id,play?()=>playLine():null);
-  if(!lrn)$('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{const L=lesson(mat),k=L&&learn?segOf(L,mat.lines[idx].start):-1;if(k>=0&&k!==seg&&seg>=0){const i=idx;setSeg(k);idx=i}show('material');renderMat()}};
-  $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
+  if(!emb)show('practice');setCover();setSub();bindDict();$('pRetry')&&($('pRetry').onclick=()=>fillNotes(true));if(!fBusy)setTimeout(fillNotes,0);if(!emb||play)loadVideo(mat.id,play?()=>playLine():null);
+  if(!emb)$('pBack').onclick=()=>{stop();show('today');renderToday()};
+  $('pStar').onclick=()=>{l.star=!l.star;save();if(emb&&!lrn)renderMat();else renderPrac();$('pStar').focus({preventScroll:true})};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
   const openN=()=>{editN=true;renderPrac();$('pNote')&&$('pNote').focus()};
   $('pNoteBtn')&&($('pNoteBtn').onclick=openN);
@@ -783,15 +794,14 @@ $('menuB').onclick=()=>menu(true);$('menuX').onclick=()=>menu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu'))menu(false)});
 $('menu').addEventListener('click',e=>{if(e.target.closest('[data-go]'))menu(false)});
 $('wave').innerHTML=[18,30,44,26,52,36,20,48,32,54,24,40,16,34,22].map((h,i)=>`<i style="height:${h}px;animation-delay:${i*70}ms"></i>`).join('');
-let matNow=-1,starOnly=false;
-setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
-  let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
-  if(learn&&lesson(mat)){if(st===1&&j>=0&&j!==idx&&!timer&&!/^p/.test(segOn)&&!dict&&!editN&&!editT&&!rec&&capLines(lesson(mat)).includes(j)){idx=j;revealed=false;recUrl=null;const f=document.activeElement&&document.activeElement.id;renderPrac();if(f&&$(f))$(f).focus({preventScroll:true})}return}
-  const el=$('v-material').querySelector(`[data-li="${j}"]`);
-  if(j===matNow&&(!el||el.classList.contains('now')))return;
-  $('v-material').querySelectorAll('.line.now').forEach(e=>e.classList.remove('now'));matNow=j;
-  if(!el)return;el.classList.add('now');
-  if(st===1&&el.offsetParent){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
+let starOnly=false,listOpen=false;
+// Follows the video when it plays outside the line controls.
+setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;
+  if(sdone.has(mat.id)&&!busy()){applySmooth();refreshMat(mat.id)}
+  if(!pracOn()||timer||/^p/.test(segOn)||dict||editN||editT||rec)return;
+  let t=0;try{if(player.getPlayerState()!==1)return;t=player.getCurrentTime()}catch(e){return}
+  const j=mat.lines.findLastIndex(l=>l.start<=t+0.05);if(j<0||j===idx||!capLines(lesson(mat)).includes(j))return;
+  idx=j;revealed=false;recUrl=null;const f=document.activeElement&&document.activeElement.id;renderPrac();if(f&&$(f))$(f).focus({preventScroll:true})
 },300);
 function stop(){clearInterval(timer);timer=null;endSeg();try{player.pauseVideo()}catch(e){}}
 function playLine(){
@@ -811,7 +821,7 @@ function follow(){
     if(loop){if(t>=l.end)player.seekTo(l.start,true);return}
     if(turn){if(t>=l.end){player.pauseVideo();clearInterval(timer);timer=null;const m=$('pMsg');if(m)m.textContent='Your turn: say it now.';setTimeout(()=>{if(pracOn()&&mat.lines[idx]===l){if(m)m.textContent='';playLine()}},(l.end-l.start)/rate*1000+1200)}return}
     let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
-    if(j>=0&&j!==idx){if(inLearn()&&!capLines(lesson(mat)).includes(j)){stop();return}idx=j;revealed=false;editT=false;editN=false;recUrl=null;want=null;renderPrac()}
+    if(j>=0&&j!==idx){const R=view==='material'?capLines(lesson(mat)):null;if(R&&!R.includes(j)){const n=inSent()?R.find(x=>x>idx):undefined;stop();if(n!==undefined){idx=n;revealed=false;recUrl=null;renderPrac();playLine()}return}idx=j;revealed=false;editT=false;editN=false;recUrl=null;want=null;renderPrac()}
   },150);
 }
 let pendingCb=null,curVid=null,afterReady=null,want=null;
@@ -857,7 +867,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v43';
+const APPV='v44';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
