@@ -463,21 +463,40 @@ function noteBrief(t){const a=parseNote(t),w=a.filter(o=>o.w),x=a.filter(o=>!o.w
   return(w.length?`<span class="nw">${w.map(o=>`<i>${esc(o.w)}</i>`).join('')}</span>`:'')+(x?`<span class="note" style="color:var(--mute)">${esc(x)}</span>`:'')}
 const dBusy=new Set();let dErr='';
 async function timed(url,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(url,{...opt,signal:ac.signal});return{ok:r.ok,j:await r.json().catch(()=>null)}}finally{clearTimeout(t)}}
-async function explain(w,sentence){
-  const key=getKey();
+let gErr='';
+async function explain(w,sentence,only){
+  const key=getKey();gErr='';
   if(key){
     const prompt='A Taiwanese learner of English missed a word while listening. Word: '+JSON.stringify(w)+'. Sentence: '+JSON.stringify(sentence)+'. Return only JSON: {"meaning": the meaning of the word as used in this sentence, in Traditional Chinese (Taiwan), under 20 characters, plus a short usage remark in Chinese if it is formal, slang or part of a fixed phrase; "example": one new, natural, everyday spoken English sentence using the word with the same meaning, under 15 words; "example_zh": its Traditional Chinese translation}.';
-    for(const m of MODELS)try{
+    for(const m of[...MODELS,MODELS[0]])try{
       const{ok,j}=await timed('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.3}})});
-      if(!ok)continue;
+      if(!ok){const c=j?.error?.code;if(c===401||c===403||/api key/i.test(j?.error?.message||'')){gErr='Gemini did not accept the key saved on this device. Check it in Settings.';break}
+        if(c===429)gErr='Gemini has reached its usage limit for now.';continue}
       let d=JSON.parse((j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/^```(json)?|```$/g,'').trim());if(Array.isArray(d))d=d[0];
       if(d&&d.meaning)return{text:w+': '+d.meaning+(d.example?'\n例：'+d.example+(d.example_zh?'（'+d.example_zh+'）':''):''),zh:true};
     }catch(e){}
+    gErr=gErr||'Gemini did not answer.';
   }
+  if(only)return null;
   try{const{ok,j}=await timed('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w.toLowerCase()));
     if(ok&&Array.isArray(j)){const ds=j.flatMap(e=>e.meanings||[]).flatMap(m=>(m.definitions||[]).map(d=>({...d,pos:m.partOfSpeech})));
-      const d=ds[0],ex=d&&(d.example||ds.find(x=>x.example&&x.pos===d.pos)?.example);if(d)return{text:w+': ('+d.pos+') '+d.definition+(ex?'\n例：'+ex:''),zh:false}}}catch(e){}
+      const d=ds.find(x=>x.example)||ds[0],ex=d&&(d.example||ds.find(x=>x.example&&x.pos===d.pos)?.example);if(d)return{text:w+': ('+d.pos+') '+d.definition+(ex?'\n例：'+ex:''),zh:false}}}catch(e){}
   return null}
+// Words saved from the English dictionary get the Chinese meaning and example once Gemini can answer on this device.
+const isBrief=o=>!!(o.w&&o.pos&&!/[\u4e00-\u9fff]/.test(o.mean)),brief=l=>parseNote(l.note).filter(isBrief).map(o=>o.w),fTried=new Map();let fBusy='',fErr='';
+function fillHTML(l){if(!brief(l).length)return'';const here=mat.id+l.start;
+  return`<p class="mute" id="pFill" style="margin:8px 0 0;font-size:14px">${!getKey()?'Words in English only came from a dictionary. Save a Gemini key in Settings on this device to get Chinese meanings and examples. <button class="link" data-go="settings" style="display:inline;width:auto;min-height:32px;padding:0">Open Settings</button>':fBusy===here?'Adding Chinese meanings and examples...':fErr?esc(fErr)+' <button class="link" id="pRetry" style="display:inline;width:auto;min-height:32px;padding:0">Try again</button>':''}</p>`}
+async function fillNotes(force){
+  if(fBusy||editN||!getKey()||view!=='practice'||!mat)return;const l0=mat.lines[idx],id=mat.id,start=l0&&l0.start;if(!l0)return;
+  const key=w=>id+start+w,ws=brief(l0).filter(w=>force||Date.now()-(fTried.get(key(w))||0)>6e5);if(!ws.length)return;
+  const here=()=>view==='practice'&&mat&&mat.id===id&&mat.lines[idx]&&mat.lines[idx].start===start,draw=()=>{if(here()&&!editN&&!(dict&&!dres))renderPrac()};
+  fBusy=id+start;fErr='';ws.forEach(w=>fTried.set(key(w),Date.now()));draw();
+  for(const w of ws){const g=await explain(w,l0.text,true);if(!g){fErr=gErr;break}
+    if(here()&&editN)break;
+    const m=db.materials.find(x=>x.id===id),l=m&&m.lines.find(x=>x.start===start);if(!l)break;
+    const a=l.note.split('\n'),i=a.findIndex(x=>x.startsWith(w+': ('));if(i<0)continue;
+    a.splice(i,/^例[：:]/.test(a[i+1]||'')?2:1,g.text);l.note=a.join('\n');m.u=Date.now();save()}
+  fBusy='';draw();if(!here())fillNotes()}
 async function noteWord(id,start,w){
   const k=id+start+w;if(dBusy.has(k))return;
   const find=()=>{const m=db.materials.find(x=>x.id===id);return[m,m&&m.lines.find(x=>x.start===start)]};
@@ -490,7 +509,7 @@ async function noteWord(id,start,w){
     const a=(l.note||'').split('\n').map(x=>{if(!x.startsWith('Missed: '))return x;const q=x.slice(8).split(', ').filter(y=>y!==w);return q.length?'Missed: '+q.join(', '):null}).filter(x=>x!==null);
     l.note=(a.join('\n').trim()?a.join('\n').trim()+'\n':'')+r.text;m.u=Date.now();save()}
   if(!here())return;
-  dErr=!r?'Could not find this word. Try the Cambridge link, or add your own note.':r.zh?'':getKey()?'Gemini did not answer, so this is from an English dictionary.':'From an English dictionary. Save a Gemini key in Settings to get Chinese explanations that fit the sentence.';
+  dErr=!r?'Could not find this word. Try the Cambridge link, or add your own note.':r.zh?'':getKey()?gErr+' This is from an English dictionary.':'From an English dictionary. Save a Gemini key in Settings to get Chinese explanations that fit the sentence.';
   if(editN){if($('pNote'))$('pNote').value=l.note}
   else if(!(dict&&!dres))renderPrac();
 }
@@ -541,8 +560,8 @@ function renderPrac(play){
   :`<label>How did it go?</label><div class="row rate">${['Hard','OK','Easy'].map((t,i)=>`<button class="btn rb${i?'':' g1'}${markOf(l).g===i+1?' picked':''}" aria-pressed="${markOf(l).g===i+1}" data-r="${i+1}">${t}</button>`).join('')}</div>`}</div>
   <div class="row" style="margin-top:14px"><button class="btn" id="pPrev" ${(revMode?rpos:idx)?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${revMode||idx<mat.lines.length-1?'':'disabled'}>${revMode&&rpos===rq.length-1?'Finish':'Next ›'}</button></div>
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Fix timing or sentence breaks for this line" style="border:0;background:none;padding:0 12px 0 0;min-height:44px;display:flex;align-items:center;gap:6px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fix line</button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
-  ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>`:''}`;
-  show('practice');setCover();bindDict();loadVideo(mat.id,play?()=>playLine():null);
+  ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>${fillHTML(l)}`:''}`;
+  show('practice');setCover();bindDict();$('pRetry')&&($('pRetry').onclick=()=>fillNotes(true));if(!fBusy)setTimeout(fillNotes,0);loadVideo(mat.id,play?()=>playLine():null);
   $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{show('material');renderMat()}};
   $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
@@ -656,7 +675,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v36';
+const APPV='v37';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
