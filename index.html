@@ -83,26 +83,30 @@ nav button.on{background:var(--acc2);font-weight:700}
 .ib{border:0;background:none;width:44px;min-height:44px;display:grid;place-items:center;color:var(--act);flex:none;align-self:flex-start}
 .ask{background:var(--acc2);border-radius:14px;padding:16px}.ask h3{color:inherit}.ask .qq{font-size:18px;font-weight:600;line-height:1.5}.ask .two .btn{border:0}
 .ic{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;line-height:1.3}.ic svg{flex:none}
-.caps .txt{display:flex;gap:10px;padding:10px 12px;flex-wrap:wrap}.caps .txt>.mute{flex:none;line-height:24px;width:3em}.caps .txt>br{display:none}.caps .txt>.tx{flex:1}.caps .txt>.nw,.caps .txt>.note{width:100%;margin-top:0}
 .ans{margin-top:14px;border-top:1px solid light-dark(#0002,#fff2);padding-top:14px}.expl{display:grid;gap:16px;margin-top:16px}.expl h3{margin-bottom:2px}
-.toc{display:grid;gap:4px}.toc button{display:flex;gap:10px;align-items:baseline;text-align:left;border:0;background:none;border-radius:10px;padding:10px 8px;min-height:44px;line-height:1.4}.toc button:hover{background:var(--card)}.toc .mute{flex:none;width:3.2em;font-variant-numeric:tabular-nums}.toc span:last-child{flex:1}
+.opts{display:grid;gap:8px;margin-top:12px}.opts button{display:flex;align-items:center;gap:10px;text-align:left;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid transparent;background:var(--card);line-height:1.4}.opts button:hover{border-color:var(--act)}.opts button.yes{background:var(--acc);color:#fff;font-weight:600}.opts button.no{background:var(--hard);color:var(--hardink)}.opts i{font-style:normal;flex:none;width:1.2em;font-weight:700}.opts button:disabled{cursor:default;border-color:transparent}
+.pts{margin:0;padding-left:20px;display:grid;gap:8px;font-size:18px;line-height:1.5}.pts li::marker{color:var(--act)}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mnav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:20px;z-index:3}.mnav .pri{margin:0;width:auto;min-height:48px;padding:0 20px;border-radius:12px}.mnav .btn{min-height:48px}.mnav .btn:disabled{opacity:.4}
-.caps{margin-top:24px}.caps .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.caps .line{margin-bottom:6px}.caps mark{background:none;color:inherit;font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--act);text-underline-offset:4px}
+.caps{margin:0 0 18px}.caps mark{background:none;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--act);text-underline-offset:5px}
+.cap{display:flex;align-items:flex-start;padding:0;margin-bottom:8px;overflow:hidden}.cap p{flex:1;margin:0;padding:16px;font-size:20px;line-height:1.5;font-weight:500}.cap .star{min-height:60px}.cap>.show{flex:1;border:0;background:none;color:var(--mute);min-height:60px;padding:12px 16px}
+.capn{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.capn .btn{padding:0 8px}.capn .btn:disabled{opacity:.4}.capf{display:flex;align-items:center;gap:4px 18px;flex-wrap:wrap}.capf .mute{margin-right:auto}
+#subCover{position:absolute;left:0;right:0;bottom:0;border:0;background:#15201e;color:#EDEDEA;padding:8px}
 @media(min-width:900px){
 main.lrn{max-width:1400px;height:100vh;height:100dvh;padding:12px 24px 0;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,min(46%,82vh)) minmax(0,1fr);column-gap:32px}
 .lrn #ph{grid-area:1/1;padding-left:48px;display:flex;align-items:center;gap:14px;margin-bottom:4px}.lrn #ph h2{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lrn #ph .link{flex:none}
 .lrn #playerWrap{grid-area:2/1;position:static;padding:0}.lrn #v-material,.lrn .les{display:contents}
 .lrn #v-material>.tabs{grid-area:1/2;width:280px;justify-self:end;margin:0 0 8px}.lrn #v-material>.tabs button{min-height:36px}
-.lrn .caps{grid-area:3/1;margin:0;display:flex;flex-direction:column}.lrn .cl{overflow-y:auto;flex:1;padding-bottom:16px}
+.lrn .caps{grid-area:3/1;margin:0;overflow-y:auto;padding-bottom:16px}.lrn .cap p{font-size:22px}
 .lrn .mod{grid-area:2/2/4/3;display:flex;flex-direction:column}.lrn .mb{overflow-y:auto;flex:1;padding:0 8px 8px 0}.lrn .mnav{margin:0;position:static;border-top:1px solid var(--line)}}
-@media(min-width:1180px){.lrn .vocab,.lrn .toc{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.lrn .vc{height:100%}}
+@media(min-width:1180px){.lrn .vocab{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.lrn .vc{height:100%}}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
 <div id="ph" class="hid"></div>
-<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div><div id="cover" class="hid"><div id="wave" aria-hidden="true"></div><span>Video hidden. Tap to pause or play.</span></div></div></div>
+<div id="playerWrap" class="hid"><div id="player"><div id="yt"></div><div id="cover" class="hid"><div id="wave" aria-hidden="true"></div><span>Video hidden. Tap to pause or play.</span></div><button id="subCover" class="hid">Subtitles hidden. Tap to show</button></div></div>
 <section id="v-today"></section>
 <section id="v-library" class="hid"></section>
 <section id="v-add" class="hid">
@@ -164,7 +168,7 @@ main.lrn{max-width:1400px;height:100vh;height:100dvh;padding:12px 24px 0;display
   <button data-go="add">+ Add</button>
   <button data-go="settings">Settings</button>
 </nav>
-<script src="lessons.js?v=41"></script>
+<script src="lessons.js?v=42"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
@@ -387,7 +391,7 @@ function smoothHTML(m){const j=sjobs.get(m.id),s=smsg.get(m.id);if(!m.lines.leng
   return t+(m.ai?'':'<button class="btn" id="mSmooth" style="width:100%">Smooth into full sentences</button>')}
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
-function show(v){const changed=view!==v;view=v;setCover();if(v!=='practice')revMode=false;
+function show(v){const changed=view!==v;view=v;setCover();setSub();if(v!=='practice')revMode=false;
   for(const s of['today','library','add','settings','material','practice','review'])$('v-'+s).classList.toggle('hid',s!==v);
   document.querySelector('main').classList.toggle('lrn',v==='material'&&learn&&!!lesson(mat));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='material'||v==='practice'&&!revMode)&&b.dataset.go==='library'||v==='practice'&&revMode&&b.dataset.go==='today'));
@@ -472,28 +476,29 @@ function renderLib(){
   ${db.materials.map((m,k)=>`<button class="card" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left" data-m="${k}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/mqdefault.jpg" alt="" loading="lazy" style="width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000"><span style="min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(m.title)}</b><span class="mute">${lesson(m)?'<b class="ok">Learn</b> · ':''}${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></span></button>`).join('')}`;
   $('v-library').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mat=db.materials[+b.dataset.m];openLesson();show('material');renderMat()});
 }
-const lineHTML=(l,i,hide,P)=>`<div data-li="${i}" class="card line${l.star?' starred':''}"${hide?' style="display:none"':''}><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${P?`<span class="tx">${markText(l.text,P)}</span>`:esc(l.text)}${l.note?noteBrief(l.note):''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`;
+const lineHTML=(l,i,hide)=>`<div data-li="${i}" class="card line${l.star?' starred':''}"${hide?' style="display:none"':''}><button class="txt" data-i="${i}"><span class="mute">${fmt(l.start)}</span><br>${esc(l.text)}${l.note?noteBrief(l.note):''}</button><button class="star" data-s="${i}" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>`;
 // Learn page: a lesson in lessons.js explains a video segment by segment, above the sentences of each segment.
 const lesson=m=>{const L=window.LESSONS;return m&&L&&Object.hasOwn(L,m.id)&&m.lines.length?L[m.id]:null};
-let learn=true,seg=-1,ansOn=false,segT=null,segOn='';
+let learn=true,seg=-1,ansOn=false,zhOn=false,picks=[],capOpen=false,capI=-1,subLift=false,segT=null,segOn='';
 const segEnd=(L,k)=>L.segs[k+1]?L.segs[k+1].at:L.end;
 const segOf=(L,t)=>{let k=0;L.segs.forEach((s,i)=>{if(t>=s.at-0.6)k=i});return k};
 // seg -1 is the overview; 0 and up are the modules.
-function openLesson(){afterReady=null;learn=true;ansOn=false;const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:-1}
-function setSeg(k){seg=k;ansOn=false;ls('shadowing.seg.'+mat.id,String(k))}
+function openLesson(){afterReady=null;learn=true;freshMod();const L=lesson(mat),v=L?ls('shadowing.seg.'+mat.id):'';seg=L&&v!==''&&+v<L.segs.length?+v:-1}
+function freshMod(){ansOn=false;zhOn=false;picks=[];capOpen=false;capI=-1;subLift=false}
+function setSeg(k){seg=k;freshMod();ls('shadowing.seg.'+mat.id,String(k))}
 function goSeg(k){const L=lesson(mat);if(!L||k<-1||k>=L.segs.length)return;stop();setSeg(k);renderMat();
   const v=$('v-material'),t=v.querySelector('.mod');v.querySelector('.mb').scrollTop=0;if(!wide())window.scrollTo(0,t.getBoundingClientRect().top+scrollY-$('playerWrap').offsetHeight-8);t.querySelector('h2').focus({preventScroll:true})}
 const wide=()=>matchMedia('(min-width:900px)').matches;
 function endSeg(){clearInterval(segT);segT=null;segOn='';want=null;segIcons()}
-function segIcons(){document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play.split(',')[0]===segOn;b.innerHTML=(on?PAUSE:PLAY)+(b.dataset.t?`<span>${on?'停止':esc(b.dataset.t)}</span>`:'');if(!b.dataset.t)b.setAttribute('aria-label',on?'停止':'聽影片裡這一句')})}
+function segIcons(){document.querySelectorAll('[data-play]').forEach(b=>{const on=b.dataset.play.split(',')[0]===segOn;b.innerHTML=(on?PAUSE:PLAY)+(b.dataset.t?`<span>${on?'Stop':esc(b.dataset.t)}</span>`:'');if(!b.dataset.t)b.setAttribute('aria-label',on?'Stop':'Hear this in the video')})}
 // Plays one stretch of the video and pauses at its end. Seeking away by hand leaves the video to the viewer.
 function playSeg(key,a,b){
   if(segOn===key){stop();return}
   if(!player||!ready){const id=mat.id;afterReady=()=>{if(view==='material'&&mat&&mat.id===id)playSeg(key,a,b)};return}
-  stop();segOn=key;segIcons();let in_=false,w=want={start:a,end:b};
+  stop();segOn=key;segIcons();subLift=false;const t0=Date.now();let in_=false,w=want={start:a,end:b};
   try{player.setPlaybackRate(1);player.seekTo(a,true);player.playVideo()}catch(e){}
   segT=setInterval(()=>{if(view!=='material'){endSeg();return}let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
-    if(!in_){if(st===1&&t>=a-0.8&&t<b){in_=true;if(want===w)want=null}return}
+    if(!in_){if(st===1&&t>=a-0.8&&t<b){in_=true;if(want===w)want=null;try{player.unloadModule('captions')}catch(e){}}const up=!in_&&Date.now()-t0>3000;if(up!==subLift){subLift=up;setSub()}return}
     if(t>=b&&t<b+2){try{player.pauseVideo()}catch(e){}endSeg()}else if(t<a-2||t>=b+2||st===0)endSeg()},200)}
 const PLAY='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>',PAUSE='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 // Finds a phrase in the captions, allowing other word forms: "hang around" also finds "hanging around".
@@ -505,30 +510,54 @@ function findPhrase(text,p){
 function markText(text,P){const R=P.map(p=>findPhrase(text,p)).filter(Boolean).sort((a,b)=>a[0]-b[0]);let o='',at=0;
   for(const[a,b]of R){if(a<at)continue;o+=esc(text.slice(at,a))+'<mark>'+esc(text.slice(a,b))+'</mark>';at=b}
   return o+esc(text.slice(at))}
-const dur=s=>s<55?`${Math.round(s)} 秒`:`約 ${Math.round(s/60)} 分鐘`;
-function capsHTML(x,P){const n=x.filter(([l])=>l.star).length,v=starOnly?x.filter(([l])=>l.star):x;
-  return`<div class="caps"><div class="ch"><span class="mute">${seg<0?'全部字幕':'這段的字幕'}，點一句就能練</span><button class="link ok" id="capStar" aria-pressed="${starOnly}">${starOnly?`看全部 ${x.length} 句`:`只看星號（${n}）`}</button></div>
-  <div class="cl">${v.length?v.map(([l,i])=>lineHTML(l,i,false,P)).join(''):'<p class="mute">這段還沒有星號句。看全部字幕，挑幾句標星號來練。</p>'}</div></div>`}
-function learnHTML(L){const k=seg,s=L.segs[k],n=L.segs.length,all=mat.lines.map((l,i)=>[l,i]),x=s?all.filter(([l])=>segOf(L,l.start)===k):all,
-    bar=`<div class="steps" role="group" aria-label="進度">${[-1,...L.segs.keys()].map(i=>`<button data-seg="${i}" class="${i===k?'on':i<k?'past':''}" aria-label="${i<0?'總覽':`第 ${i+1} 段：${esc(L.segs[i].t)}`}" title="${i<0?'總覽':`${i+1}. ${esc(L.segs[i].t)}`}"${i===k?' aria-current="step"':''}><i></i></button>`).join('')}</div>`,
-    ask=(q,a,key,from,to,t,more)=>`<section class="ask"><h3>帶著問題聽</h3><p class="qq">${esc(q)}</p><div class="two"><button class="pri ic" data-play="${key},${from},${to}" data-t="${esc(t)}"></button><button class="btn" id="lAns" aria-expanded="${ansOn}">${ansOn?'收起答案':s?'聽完了，看解說':'看答案'}</button></div>
-      ${ansOn?`<div class="ans"><p><b>答案：</b>${esc(a)}</p>${more||''}</div>`:''}</section>`;
-  const body=s?`<p class="mute">第 ${k+1} 段，共 ${n} 段 · ${fmt(s.at)} 到 ${fmt(segEnd(L,k))}</p><h2 tabindex="-1">${esc(s.t)}</h2><p class="key">${esc(s.k)}</p>
-      <section><h3>先認識這 ${s.p.length} 個片語</h3><div class="vocab">${s.p.map((p,i)=>{const f=x.find(([l])=>findPhrase(l.text,p));return`<div class="vc"><div><b lang="en">${esc(p[0])}</b><span>${esc(p[1])}</span><span class="ex mute"><span lang="en">${esc(p[2])}</span>${esc(p[3])}</span></div>${f?`<button class="ib" data-play="p${i},${f[0].start},${f[0].end}"></button>`:''}</div>`}).join('')}</div></section>
-      ${ask(s.q,s.a,'s'+k,s.at,segEnd(L,k),`聽這段（${dur(segEnd(L,k)-s.at)}）`,`<div class="expl"><div><h3>這段在講什麼</h3><p>${esc(s.m)}</p></div>${s.tone?`<div><h3>語氣${s.tone[1]?'<span class="gs">推測</span>':''}</h3><p>${esc(s.tone[0])}</p></div>`:''}${s.c?`<div><h3>文化背景</h3><p>${esc(s.c)}</p></div>`:''}${s.x?`<div><h3>字幕可能有錯</h3><p>${esc(s.x)}</p></div>`:''}</div>`)}`
-    :`<p class="mute">總覽</p><h2 tabindex="-1">先知道這支影片在講什麼</h2><p>${esc(L.about)}</p>${L.note?`<p class="mute" style="margin-top:8px">${esc(L.note)}</p>`:''}
-      ${ask(L.q,L.a,'all',L.play[0],L.play[1],L.play[2])}
-      <section><h3>分成 ${n} 段，一次學一段</h3><div class="toc">${L.segs.map((g,i)=>`<button data-seg="${i}"><span class="mute">${fmt(g.at)}</span><span>${i+1}. ${esc(g.t)}</span></button>`).join('')}</div></section>`;
-  const st=x.find(([l])=>l.star)||x[0];
-  return`<div class="les"><div class="mod">${bar}<div class="mb">${body}</div><div class="mnav"><button class="btn" data-seg="${k-1}" ${k<0?'disabled':''}>‹ 上一段</button>${s&&st?`<button class="btn" id="segPrac" data-i="${st[1]}">練這段的句子</button>`:'<span></span>'}<button class="pri" data-seg="${k+1}" ${k===n-1?'disabled style="opacity:.4"':''}>${k<0?'開始第 1 段':'下一段'} ›</button></div></div>${capsHTML(x,s?s.p:L.segs.flatMap(g=>g.p))}</div>`}
+const dur=s=>s<55?`${Math.round(s)} sec`:`${Math.round(s/60)} min`;
+// Subtitles in Learn: hidden until asked for, then one line at a time. L.sub covers the ones burned into the picture.
+function setSub(){const L=view==='material'&&learn?lesson(mat):null,b=$('subCover');b.classList.toggle('hid',!(L&&L.sub&&!capOpen&&!subLift));if(L&&L.sub)b.style.height=(1-L.sub)*100+'%'}
+const capLines=L=>mat.lines.map((l,i)=>i).filter(i=>seg<0||segOf(L,mat.lines[i].start)===seg);
+function drawCap(){const L=lesson(mat),e=$('v-material').querySelector('.caps');if(!L||!e)return;
+  const R=capLines(L);if(!R.length){e.innerHTML='';return}
+  if(!R.includes(capI))capI=seg<0?R.find(i=>mat.lines[i].start>=L.play[0]-0.6)??R[0]:R[0];
+  const n=R.indexOf(capI),l=mat.lines[capI],P=seg<0?L.segs.flatMap(g=>g.p):L.segs[seg].p;
+  e.innerHTML=`<div class="card cap${capOpen&&l.star?' starred':''}">${capOpen?`<p lang="en">${markText(l.text,P)}</p><button class="star" id="capS" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button>`:'<button class="show" id="capShow">Subtitles hidden. Tap to show</button>'}</div>
+  <div class="capn"><button class="btn" id="capP" aria-label="Previous line" ${n?'':'disabled'}>‹</button><button class="btn" id="capR">Play this line</button><button class="btn" id="capN" aria-label="Next line" ${n<R.length-1?'':'disabled'}>›</button></div>
+  <div class="capf"><span class="mute">Line ${n+1} of ${R.length}</span>${capOpen?'<button class="link ok" id="capH">Hide subtitles</button>':''}<button class="link ok" id="capG">Practise this line</button></div>`;
+  const say=i=>{capI=i;const l=mat.lines[i];if(segOn)endSeg();playSeg('ln'+i,l.start,l.end);drawCap()};
+  $('capP').onclick=()=>{say(R[n-1]);const b=$('capP');(b.disabled?$('capR'):b).focus({preventScroll:true})};
+  $('capN').onclick=()=>{say(R[n+1]);const b=$('capN');(b.disabled?$('capR'):b).focus({preventScroll:true})};
+  $('capR').onclick=()=>{say(capI);$('capR').focus({preventScroll:true})};
+  $('capG').onclick=()=>goPrac(capI);
+  $('capShow')&&($('capShow').onclick=()=>showCap(true));$('capH')&&($('capH').onclick=()=>showCap(false));
+  $('capS')&&($('capS').onclick=()=>{l.star=!l.star;save();drawCap()})}
+function showCap(v){capOpen=v;setSub();drawCap();const b=$(v?'capH':'capShow');b&&b.focus({preventScroll:true})}
+$('subCover').onclick=()=>showCap(true);
+function goPrac(i){endSeg();idx=i;revealed=false;show('practice');renderPrac(true)}
+function learnHTML(L){const k=seg,s=L.segs[k],n=L.segs.length,g=s||L,z=zhOn?g.zh:null,v=f=>z&&z[f]||g[f],
+    bar=`<div class="steps" role="group" aria-label="Progress">${[-1,...L.segs.keys()].map(i=>{const t=esc(i<0?'Overview':`Part ${i+1}: ${L.segs[i].t}`);return`<button data-seg="${i}" class="${i===k?'on':i<k?'past':''}" aria-label="${t}" title="${t}"${i===k?' aria-current="step"':''}><i></i></button>`}).join('')}</div>`,
+    shift=(k+2)%g.o.length,order=g.o.map((_,i)=>(i+shift)%g.o.length),right=picks.includes(0),last=picks.at(-1),
+    from=s?s.at:L.play[0],to=s?segEnd(L,k):L.play[1],
+    more=s?[['What happened',v('m')],['Tone',z?z.tone:s.tone[0],s.tone[1]],['Background',v('c')],['Possible caption errors',v('x')]].filter(x=>x[1]).map(x=>`<div><h3>${x[0]}${x[2]?'<span class="gs">my guess</span>':''}</h3><p>${esc(x[1])}</p></div>`).join(''):`<p>${esc(L.why)}</p>`,
+    ask=`<section class="ask"><h3>Listen for the answer</h3><p class="qq">${esc(v('q'))}</p><button class="pri ic" style="margin-top:12px" data-play="s${k},${from},${to}" data-t="${esc(s?`Listen to this part (${dur(to-from)})`:L.label)}"></button>
+      <div class="opts">${order.map((o,i)=>{const no=picks.includes(o)&&o,yes=o===0&&(right||ansOn);return`<button data-pick="${o}" class="${yes?'yes':no?'no':''}" ${no||right||ansOn?'disabled':''}><i>${yes?'✓':no?'✕':'ABC'[i]}</i><span>${esc(g.o[o])}</span></button>`}).join('')}</div>
+      <div aria-live="polite">${right?'<p style="margin-top:12px;font-weight:600">That’s right.</p>':last?'<p style="margin-top:12px;font-weight:600">Not quite. Listen again or try another one.</p>':''}</div>
+      ${right||ansOn?`<div class="ans"><div class="expl" style="margin:0">${more}</div></div>`:'<button class="link ok" id="lAns" style="margin-top:4px">Show the answer</button>'}</section>`,
+    meta=t=>`<div class="meta"><span class="mute">${t}</span><button class="link ok" id="lZh" aria-pressed="${zhOn}">${zhOn?'English':'中文'}</button></div>`;
+  const body=s?`${meta(`Part ${k+1} of ${n} · ${fmt(s.at)} to ${fmt(segEnd(L,k))}`)}<h2 tabindex="-1">${esc(v('t'))}</h2><p class="key">${esc(v('k'))}</p>
+      <section><h3>Key phrases</h3><div class="vocab">${s.p.map((p,i)=>{const f=capLines(L).find(j=>findPhrase(mat.lines[j].text,p)),l=mat.lines[f];return`<div class="vc"><div><b lang="en">${esc(p[0])}</b><span>${esc(z?z.p[i][0]:p[1])}</span><span class="ex mute"><span lang="en">${esc(p[2])}</span>${z?esc(z.p[i][1]):''}</span></div>${l?`<button class="ib" data-line="${f}" data-play="p${i},${l.start},${l.end}"></button>`:''}</div>`}).join('')}</div></section>${ask}`
+    :`${meta('Overview')}<h2 tabindex="-1">What this video is about</h2><ul class="pts">${v('points').map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${L.note?`<p class="mute" style="margin-top:12px">${esc(L.note)}</p>`:''}${ask}`;
+  const C=s?capLines(L):[],st=C.find(i=>mat.lines[i].star)??C[0];
+  return`<div class="les"><div class="caps"></div><div class="mod">${bar}<div class="mb">${body}</div><div class="mnav"><button class="btn" data-seg="${k-1}" ${k<0?'disabled':''}>‹ Back</button>${st!==undefined?`<button class="btn" id="segPrac" data-i="${st}">Practise these lines</button>`:'<span></span>'}<button class="pri" data-seg="${k+1}" ${k===n-1?'disabled style="opacity:.4"':''}>${k<0?'Start part 1':'Next'} ›</button></div></div></div>`}
 function bindLearn(){const v=$('v-material');
   $('mLearn').onclick=()=>{learn=true;renderMat()};$('mSent').onclick=()=>{learn=false;renderMat()};
   if(!learn)return;segIcons();
-  const keep=f=>{const a=v.querySelector('.mb').scrollTop,c=v.querySelector('.cl').scrollTop,y=scrollY;f();renderMat();v.querySelector('.mb').scrollTop=a;v.querySelector('.cl').scrollTop=c;window.scrollTo(0,y)};
-  $('lAns').onclick=()=>{keep(()=>{ansOn=!ansOn});$('lAns').focus({preventScroll:true});if(ansOn&&wide())v.querySelector('.mb').scrollTop+=v.querySelector('.ask').getBoundingClientRect().top-v.querySelector('.mb').getBoundingClientRect().top};
-  $('capStar').onclick=()=>keep(()=>{starOnly=!starOnly});
+  drawCap();
+  const mb=()=>v.querySelector('.mb'),keep=f=>{const a=mb().scrollTop,y=scrollY;f();renderMat();mb().scrollTop=a;window.scrollTo(0,y)};
+  // Brings the question and its explanation into view once the answer is known.
+  const toAsk=()=>{const q=v.querySelector('.ask').getBoundingClientRect();if(wide())mb().scrollTop+=q.top-mb().getBoundingClientRect().top};
+  v.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const o=+b.dataset.pick;keep(()=>picks.push(o));if(!o)toAsk();else v.querySelector('[data-pick]:not(:disabled)').focus({preventScroll:true})});
+  $('lAns')&&($('lAns').onclick=()=>{keep(()=>{ansOn=true});toAsk()});
+  $('lZh').onclick=()=>{keep(()=>{zhOn=!zhOn});$('lZh').focus({preventScroll:true})};
   v.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>goSeg(+b.dataset.seg));
-  v.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const[k,x,y]=b.dataset.play.split(',');playSeg(k,+x,+y)})}
+  v.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const[k,x,y]=b.dataset.play.split(',');if(b.dataset.line){capI=+b.dataset.line;drawCap()}playSeg(k,+x,+y)})}
 document.addEventListener('keydown',e=>{if(view!=='material'||!learn||!lesson(mat)||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||document.body.classList.contains('menu'))return;
   if(e.key==='ArrowRight')goSeg(seg+1);else if(e.key==='ArrowLeft')goSeg(seg-1)});
 function renderMat(){
@@ -553,8 +582,8 @@ function renderMat(){
   <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`}`;
   show('material');loadVideo(mat.id,afterReady);matNow=-1;
   if(L)bindLearn();
-  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{endSeg();idx=+b.dataset.i;revealed=false;show('practice');renderPrac(true)});
-  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();const c=on&&$('v-material').querySelector('.cl'),m=on&&$('v-material').querySelector('.mb'),a=c?c.scrollTop:0,d=m?m.scrollTop:0,y=scrollY;renderMat();if(on){$('v-material').querySelector('.cl').scrollTop=a;$('v-material').querySelector('.mb').scrollTop=d;window.scrollTo(0,y)}});
+  $('v-material').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>goPrac(+b.dataset.i));
+  $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   if(on)return;
   $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
   $('mSmooth')&&($('mSmooth').onclick=()=>smooth(mat.id));
@@ -713,7 +742,7 @@ function renderPrac(play){
   {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;ssel=null;dErr='';dtyped='';dres=null;dsel=null;dhint=false}}
   const hid=(hideSub||revMode)&&!revealed;
   $('ph').innerHTML=revMode?`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`
-  :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">‹ ${lesson(mat)&&learn?`第 ${segOf(lesson(mat),l.start)+1} 段解說`:esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
+  :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">‹ ${lesson(mat)&&learn?`Part ${segOf(lesson(mat),l.start)+1}`:esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
   $('v-practice').classList.toggle('dict',dict);$('v-practice').classList.toggle('typing',dict&&!dres);
   $('v-practice').innerHTML=`<div class="tabs" role="group" aria-label="Practice step"><button id="tD" class="${dict?'on':''}" aria-pressed="${dict}">Dictate${l.dt?' <span class="ok" aria-label="done">✓</span>':''}</button><button id="tS" class="${dict?'':'on'}" aria-pressed="${!dict}">Shadow</button></div>
   ${dict?dictHTML(l):''}
@@ -728,9 +757,9 @@ function renderPrac(play){
   :`<label>How did it go?</label><div class="row rate">${['Hard','OK','Easy'].map((t,i)=>`<button class="btn rb${i?'':' g1'}${markOf(l).g===i+1?' picked':''}" aria-pressed="${markOf(l).g===i+1}" data-r="${i+1}">${t}</button>`).join('')}</div>`}</div>
   <div class="row" style="margin-top:14px"><button class="btn" id="pPrev" ${(revMode?rpos:idx)?'':'disabled'}>‹ Previous</button><button class="btn" id="pNext" ${revMode||idx<mat.lines.length-1?'':'disabled'}>${revMode&&rpos===rq.length-1?'Finish':'Next ›'}</button></div>
   <div style="display:flex;align-items:center;gap:4px;margin-top:4px"><button id="pEdit" aria-label="Fix timing or sentence breaks for this line" style="border:0;background:none;padding:0 12px 0 0;min-height:44px;display:flex;align-items:center;gap:6px;color:${editT?'var(--acc)':'var(--mute)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fix line</button>${editN?'':`<button class="link" style="flex:none" id="pNoteBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>${l.note?'Edit note':'Add note'}</button>`}</div>
-  ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>${fillHTML(l)}`:''}${(L=>L&&L.segs[segOf(L,l.start)]?`<details class="card"><summary>忘了意思？看這段大意</summary><p style="margin:8px 0 0">${esc(L.segs[segOf(L,l.start)].m)}</p></details>`:'')(lesson(mat))}`;
+  ${editN?`<div class="card"><label for="pNote" style="margin-top:0">Note for this line</label><textarea id="pNote" rows="3" placeholder="Stress, linking, when you'd use it...">${esc(l.note)}</textarea><button class="btn" id="pNoteDone" style="width:100%;margin-top:8px">Done</button></div>`:l.note?`<button class="card" id="pNoteShow" aria-label="Edit note" style="display:block;width:100%;text-align:left">${noteHTML(l.note)}</button>${fillHTML(l)}`:''}${(L=>L&&L.segs[segOf(L,l.start)]?`<details class="card"><summary>Forgot what this part is about?</summary><p style="margin:8px 0 0">${esc(L.segs[segOf(L,l.start)].m)}</p></details>`:'')(lesson(mat))}`;
   show('practice');setCover();bindDict();$('pRetry')&&($('pRetry').onclick=()=>fillNotes(true));if(!fBusy)setTimeout(fillNotes,0);loadVideo(mat.id,play?()=>playLine():null);
-  $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{const L=lesson(mat),k=L&&learn?segOf(L,mat.lines[idx].start):-1;if(k>=0&&k!==seg)setSeg(k);show('material');renderMat()}};
+  $('pBack').onclick=()=>{stop();if(revMode){show('today');renderToday()}else{const L=lesson(mat),k=L&&learn?segOf(L,mat.lines[idx].start):-1;if(k>=0&&k!==seg&&seg>=0)setSeg(k);if(L&&learn)capI=idx;show('material');renderMat()}};
   $('pStar').onclick=()=>{l.star=!l.star;save();renderPrac()};
   $('pNote')&&($('pNote').oninput=e=>{l.note=e.target.value;save()});
   const openN=()=>{editN=true;renderPrac();$('pNote')&&$('pNote').focus()};
@@ -773,12 +802,12 @@ $('wave').innerHTML=[18,30,44,26,52,36,20,48,32,54,24,40,16,34,22].map((h,i)=>`<
 let matNow=-1,starOnly=false;
 setInterval(()=>{if(view!=='material'||!mat||!player||!ready)return;let t=0,st=0;try{t=player.getCurrentTime();st=player.getPlayerState()}catch(e){return}
   let j=-1;for(let i=0;i<mat.lines.length;i++){if(mat.lines[i].start<=t+0.05)j=i;else break}
+  if(learn&&lesson(mat)){if(st===1&&j>=0&&j!==capI&&!/^(ln|p)/.test(segOn)&&(seg<0||segOf(lesson(mat),mat.lines[j].start)===seg)){capI=j;const f=document.activeElement&&document.activeElement.id;drawCap();if(f&&/^cap/.test(f)&&$(f))$(f).focus({preventScroll:true})}return}
   const el=$('v-material').querySelector(`[data-li="${j}"]`);
   if(j===matNow&&(!el||el.classList.contains('now')))return;
   $('v-material').querySelectorAll('.line.now').forEach(e=>e.classList.remove('now'));matNow=j;
   if(!el)return;el.classList.add('now');
-  if(st===1&&learn&&lesson(mat)){const c=el.closest('.cl');if(c&&wide())c.scrollTo({top:el.offsetTop-c.offsetTop-c.clientHeight*0.3,behavior:'smooth'})}
-  else if(st===1&&el.offsetParent){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
+  if(st===1&&el.offsetParent){const pb=$('playerWrap').getBoundingClientRect().bottom;window.scrollTo({top:el.getBoundingClientRect().top+scrollY-pb-12,behavior:'smooth'})}
 },300);
 function stop(){clearInterval(timer);timer=null;endSeg();try{player.pauseVideo()}catch(e){}}
 function playLine(){
@@ -844,7 +873,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v41';
+const APPV='v42';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
