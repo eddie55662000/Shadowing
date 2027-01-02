@@ -145,7 +145,7 @@ nav button.on{background:var(--acc2);font-weight:700}
   <button data-go="add">+ Add</button>
   <button data-go="settings">Settings</button>
 </nav>
-<script src="lessons.js?v=39"></script>
+<script src="lessons.js?v=40"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
@@ -207,11 +207,15 @@ function parseSubs(txt){
 
 // Re-cut caption lines at sentence ends. Word times inside a caption are estimated from text length.
 const ABBR=/^["'(\[]*(mr|mrs|ms|dr|st|vs|jr|sr|gen|sen|rep|gov|lt|col|sgt|capt|prof|no|inc|etc|e\.g|i\.e|[a-z](\.[a-z])*)\.$/i;
-function tidyLines(L){
-  const T=[];
+function tokens(L){const T=[];
   L.forEach((l,o)=>{const w=String(l.text).trim().split(/\s+/).filter(Boolean);if(!w.length)return;
     const nx=L[o+1]&&L[o+1].start>l.start?L[o+1].start:Infinity,n=w.reduce((a,x)=>a+x.length+1,0),d=Math.min(Math.max(0.5,Math.min(l.end,nx)-l.start),Math.max(1,n/8));let c=0;
-    w.forEach((x,i)=>{const a=l.start+d*c/n;c+=x.length+1;T.push({x,o,a,b:l.start+d*c/n,first:!i,last:i===w.length-1})})});
+    w.forEach((x,i)=>{const a=l.start+d*c/n;c+=x.length+1;T.push({x,o,a,b:l.start+d*c/n,s:i?null:l.start,e:i<w.length-1?null:l.end})})});
+  return T}
+// Words that leave a sentence hanging when a line stops on them.
+const DANGLE=/^(is|are|was|were|be|been|am|the|a|an|to|of|in|on|at|for|with|from|by|and|or|but|because|that|than|as|who|which|when|if|my|your|our|their|his|her|its|this|these|those|very|[a-z]+'(s|re|m|ve|ll))$/i;
+function tidyLines(L){
+  const T=tokens(L);
   const isEnd=i=>{const x=T[i].x,y=T[i+1];if(!y)return true;
     if(y.x==='-'&&T[i+2]&&/^["'(\[♪]*[\p{Lu}\p{N}]/u.test(T[i+2].x))return true;
     if(!/[.?!…][)\]"'”’]*$/.test(x)||/^\p{Ll}/u.test(y.x))return false;
@@ -221,15 +225,18 @@ function tidyLines(L){
   if(T.length<4||ends<Math.max(1,T.length/60))return null;
   const S=[];let a=0;T.forEach((t,i)=>{if(isEnd(i)){S.push([a,i]);a=i+1}});
   const cut=([a,b])=>{if(wc(a,b)<=26)return[[a,b]];const mid=(a+b)/2;let best=-1,bs=1e9;
-    for(let i=a;i<b;i++){if(wc(a,i)<6||wc(i+1,b)<6)continue;
+    for(let i=a;i<b;i++){if(wc(a,i)<6||wc(i+1,b)<6||DANGLE.test(T[i].x))continue;
       const k=/[;:,—–]["'”’]*$/.test(T[i].x)?0:/^(and|but|because|so|which|who|when|while|if|or)$/i.test(T[i+1].x)?6:-1;
       if(k<0)continue;const sc=Math.abs(i-mid)+k;if(sc<bs){bs=sc;best=i}}
     return best<0?[[a,b]]:[...cut([a,best]),...cut([best+1,b])]};
   const P=[];for(const u of S.flatMap(cut)){const q=P.at(-1),n=wc(...u);
     if(q&&(n<3||wc(...q)<3)&&wc(q[0],u[1])<=18&&T[u[0]].a-T[q[1]].b<2)q[1]=u[1];else P.push(u.slice())}
-  const N=P.map(([a,b])=>{const A=T[a],B=T[b];return{start:A.first?L[A.o].start:A.a-0.15,end:B.last?Math.min(L[B.o].end,B.b+1.5):B.b+0.3,text:T.slice(a,b+1).map(t=>t.x).join(' '),star:false,note:'',level:0,due:''}});
+  return joinOpen(remake(L,T,P.map(([a,b])=>({a,b,c:b,text:T.slice(a,b+1).map(t=>t.x).join(' ')}))))}
+// Builds lines from stretches of words (a to b spoken, a to c covered) and carries over stars, notes and review dates.
+function remake(L,T,P){
+  const N=P.map(p=>{const A=T[p.a],B=T[p.b];return{start:A.s!==null?A.s:A.a-0.15,end:B.e!==null?Math.min(B.e,B.b+1.5):B.b+0.3,text:p.text,star:false,note:'',level:0,due:''}});
   N.forEach((x,i)=>{if(i&&x.start<=N[i-1].start)x.start=N[i-1].start+0.05;x.start=+Math.max(0,x.start).toFixed(2);x.end=+Math.max(x.start+0.6,x.end).toFixed(2)});
-  const src=P.map(([a,b])=>{const m=new Map();for(let i=a;i<=b;i++)m.set(T[i].o,(m.get(T[i].o)||0)+1);return m});
+  const src=P.map(p=>{const m=new Map();for(let i=p.a;i<=p.c;i++)m.set(T[i].o,(m.get(T[i].o)||0)+1);return m});
   L.forEach((l,o)=>{if(!(l.star||l.note||l.sd||l.level||l.due))return;
     const c=src.map((m,i)=>[i,m.get(o)||0]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]);if(!c.length)return;
     const ws=l.note?parseNote(l.note).filter(x=>x.w).map(x=>x.w.toLowerCase()):[];
@@ -240,10 +247,11 @@ function tidyLines(L){
     else if(!x.sd&&(l.level||0)>=(x.level||0)){x.level=l.level;x.due=l.due}
     if((l.rv||'')>(x.rv||''))x.rv=l.rv});
   src.forEach((m,i)=>{if([...m.keys()].every(o=>L[o].dt))N[i].dt=1});
-  return joinOpen(N)}
+  return N}
 // Auto captions sometimes put a full stop in the middle of a sentence. Join a line that cannot stand alone to the one after it.
 const nWords=t=>String(t).split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).length;
-function isOpen(t){if(!/[^.]\.$/.test(t))return false;
+const hangs=t=>DANGLE.test(t.split(/\s+/).at(-1));
+function isOpen(t){if(hangs(t))return true;if(!/[^.]\.$/.test(t))return false;
   if(/\s(the|a|an|and|or|but|of|my|your|our|their|because|if)\.$/i.test(t))return true;
   const s=t.replace(/[,]?\s*\b(you know|i mean|uh|um)\b,?/gi,' ').trim(),m=s.match(/^(?:(?:and|but|so|or|well|now|because|even)[\s,]+)*(if|unless|although|though|when|whenever)\s/i);
   if(!m||/[,;:—–]/.test(s.replace(/^(?:(?:and|but|so|or|well|now|because|even)[\s,]+)*/i,''))||/\b(then|will|would|can|could|should|must|might|may|gonna|let's|won't|can't|wouldn't|couldn't|shouldn't)\b|['’](ll|d)\b/i.test(s))return false;
@@ -256,7 +264,7 @@ function joinLine(a,b){a.text=joinText(a.text,b.text);a.end=Math.max(a.end,b.end
   if((b.rv||'')>(a.rv||''))a.rv=b.rv;if(!b.dt)delete a.dt;return a}
 function joinOpen(N){const O=[];
   for(const x of N){const q=O.at(-1);
-    if(q&&isOpen(q.text)&&!/^["'(\[-]*\s*(and|but|so|or|if|when|unless|although)\b/i.test(x.text)&&!/^-/.test(x.text)&&x.start-q.end<1.5&&nWords(q.text)+nWords(x.text)<=30)joinLine(q,x);
+    if(q&&isOpen(q.text)&&(hangs(q.text)||!/^["'(\[-]*\s*(and|but|so|or|if|when|unless|although)\b/i.test(x.text))&&!/^-/.test(x.text)&&x.start-q.end<1.5&&nWords(q.text)+nWords(x.text)<=(hangs(q.text)?40:30))joinLine(q,x);
     else O.push({...x})}
   return O}
 function splitLine(l,i){const w=l.text.split(/\s+/).filter(Boolean),a=w.slice(0,i+1).join(' '),b=w.slice(i+1).join(' ');if(!a||!b)return null;
@@ -265,8 +273,8 @@ function splitLine(l,i){const w=l.text.split(/\s+/).filter(Boolean),a=w.slice(0,
   if(has(b)&&!has(a)){y.note=l.note;l.note=''}
   l.text=a;l.end=+Math.min(l.end,t+0.3).toFixed(2);return y}
 function tidyMat(m){
-  if(m.tv===1&&m.pre&&m.lines.length){const n=joinOpen(m.lines);m.tv=2;m.u=(m.u||0)+1;m.lines=n;return true}
-  if(m.tv||!m.lines.length)return false;m.tv=2;m.u=(m.u||0)+1;const n=tidyLines(m.lines);
+  if(m.tv<3&&m.pre&&m.lines.length){const n=joinOpen(m.lines);m.tv=3;m.u=(m.u||0)+1;m.lines=n;return true}
+  if(m.tv||!m.lines.length)return false;m.tv=3;m.u=(m.u||0)+1;const n=tidyLines(m.lines);
   if(n&&(n.length!==m.lines.length||n.some((x,i)=>x.text!==m.lines[i].text))){m.pre=m.lines;m.lines=n}return true}
 function tidyAll(){let c=false;for(const m of db.materials){if((revMode||m===mat)&&(view==='practice'||view==='material'))continue;if(tidyMat(m))c=true}if(c)try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}return c}
 
@@ -301,6 +309,63 @@ function runGemini(m){
   const tick=setInterval(()=>{const el=document.getElementById('gProg');if(el&&mat===m)el.textContent='Gemini is listening to the video and writing subtitles... '+Math.round((Date.now()-job.t0)/1000)+'s. You can leave this page; it keeps going.'},1000);
   gemini(m.id).then(n=>{if(n.length){m.lines=n;m.tv=0;tidyMat(m);save()}else job.err='Gemini returned no sentences.'}).catch(e=>{job.err='Gemini could not write subtitles: '+e.message}).finally(()=>{clearInterval(tick);job.done=true;if(!m.lines.length)lastErr=job.err;jobs.delete(m);if(view==='material'&&mat===m)renderMat();if(view==='library')renderLib()});
 }
+// Gemini re-cuts the subtitles by meaning. The result waits while a line is being practised. Its words are matched back to the captions, so timing, stars and notes stay with the right words.
+const nz=x=>x.toLowerCase().replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}']/gu,'');
+const sjobs=new Map(),sdone=new Map(),smsg=new Map();
+const wordKey=T=>T.map(t=>nz(t.x)).join(' ');
+function chunks(T){const C=[];let a=0;
+  for(let i=0;i<T.length;i++){const n=i-a+1;if(i===T.length-1||n>=700&&/[.?!]["'”’)]*$/.test(T[i].x)||n>=1000&&T[i].e!==null){C.push([a,i]);a=i+1}}
+  return C}
+function align(T,a,b,sents){
+  const A=[],B=[];for(let i=a;i<=b;i++){const w=nz(T[i].x);if(w&&!/^[\[(].*[\])]$/.test(T[i].x))A.push([w,i])}
+  sents.forEach((s,k)=>s.split(/\s+/).forEach(x=>{const w=nz(x);if(w)B.push([w,k])}));
+  const n=A.length,m=B.length;if(!n||!m)return null;
+  const D=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  const eq=(x,y)=>x===y?3:x.length>3&&y.length>3&&x.slice(0,2)===y.slice(0,2)?1:0;
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){const e=eq(A[i][0],B[j][0]);D[i][j]=Math.max(D[i+1][j],D[i][j+1],e?D[i+1][j+1]+e:0)}
+  const R=sents.map(t=>({text:t.trim(),a:-1,b:-1}));let i=0,j=0,hit=0;
+  while(i<n&&j<m){const e=eq(A[i][0],B[j][0]);if(e&&D[i][j]===D[i+1][j+1]+e){const x=R[B[j][1]];if(x.a<0)x.a=A[i][1];x.b=A[i][1];if(e===3)hit++;i++;j++}else if(D[i+1][j]>=D[i][j+1])i++;else j++}
+  if(hit<0.85*n||hit<0.85*m)return null;
+  const P=[];for(const x of R){if(x.a>=0)P.push(x);else if(x.text){if(!P.length)return null;P.at(-1).text+=' '+x.text}}
+  P.forEach((x,k)=>{x.c=k<P.length-1?P[k+1].a-1:b});return P}
+async function askCut(text){
+  const prompt='These are video captions for an English learner who repeats the video one line at a time. Re-cut them into lines that each make sense when heard alone.\nRules:\n1. Each line is one complete sentence or complete thought. Never end a line on a word that needs what follows, such as "is", "because", "the", "to" or "who".\n2. Aim for 6 to 20 words. If a sentence is over about 28 words, split it where a speaker would naturally pause between two clauses that are each understandable. If there is no such place, keep it whole.\n3. Join very short replies ("Yeah.", "Right.") to the line next to them.\n4. Keep every spoken word in the same order, with repeated words, fillers and slang. Do not add, drop, summarise or rephrase. You may fix punctuation, capital letters and an obviously misheard name or word.\n5. Leave out sound labels such as [applause] or (laughing). Keep "- " where it marks a new speaker.\nReturn only a JSON array of strings.\n\nCaptions:\n'+text;
+  let last='';
+  for(const m of MODELS)for(let k=0;k<2;k++){
+    let r;try{r=await timed('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})},120000)}catch(e){last='Could not reach Gemini.';break}
+    if(!r.ok){last=r.j?.error?.message||'Gemini error';if(/429|503/.test(r.status)&&!k){await new Promise(f=>setTimeout(f,8000));continue}break}
+    try{let d=JSON.parse((r.j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/^```(json)?|```$/g,'').trim());if(!Array.isArray(d))d=d.lines||d.sentences;d=d.map(x=>typeof x==='string'?x:x.text).filter(x=>x&&x.trim());if(d.length)return d}catch(e){last='Gemini sent an answer the app could not read.'}
+    break}
+  throw new Error(last||'Gemini did not answer.')}
+async function smooth(id,auto){
+  const m=db.materials.find(x=>x.id===id);if(!m||!m.lines.length||sjobs.has(id))return;
+  if(!getKey()){if(!auto){smsg.set(id,'key');refreshMat(id)}return}
+  const T=tokens(m.lines),C=chunks(T),job={n:C.length,k:0};sjobs.set(id,job);smsg.delete(id);refreshMat(id);
+  const P=[];let bad=0,err='';
+  for(const[a,b]of C){let p=null;
+    try{p=align(T,a,b,await askCut(T.slice(a,b+1).map((t,i)=>(t.s!==null&&i?'\n':i?' ':'')+t.x).join('')))}catch(e){err=e.message}
+    if(p)P.push(...p);else{bad++;let q=a;for(let i=a;i<=b;i++)if(T[i].e!==null||i===b){P.push({a:q,b:i,c:i,text:T.slice(q,i+1).map(t=>t.x).join(' ')});q=i+1}
+      if(err)break}
+    job.k++;refreshMat(id)}
+  sjobs.delete(id);
+  if(err&&!job.k){smsg.set(id,err);refreshMat(id);return}
+  if(err){const q=P.length?P.at(-1).c+1:0;let s=q;for(let i=q;i<T.length;i++)if(T[i].e!==null){P.push({a:s,b:i,c:i,text:T.slice(s,i+1).map(t=>t.x).join(' ')});s=i+1}}
+  sdone.set(id,{P,key:wordKey(T),bad,err});if(view!=='practice'&&view!=='review'){applySmooth();refreshMat(id)}}
+function applySmooth(){
+  for(const[id,d]of[...sdone]){sdone.delete(id);const m=db.materials.find(x=>x.id===id);if(!m)continue;
+    const T=tokens(m.lines);if(wordKey(T)!==d.key){smsg.set(id,'The subtitles changed while Gemini was working. Try again.');continue}
+    // Times inside a re-cut line are estimates; the original captions have closer ones.
+    const pre=m.pre&&m.pre.length&&Math.abs(m.pre[0].start-m.lines[0].start)<0.3?tokens(m.pre):null;
+    if(pre&&wordKey(pre)===d.key)T.forEach((t,i)=>{const q=pre[i];if(t.s===null){t.a=q.a;t.s=q.s}if(t.e===null){t.b=q.b;t.e=q.e}});
+    if(!m.pre)m.pre=m.lines;
+    m.lines=remake(m.lines,T,d.P);m.tv=3;if(d.bad)delete m.ai;else m.ai=1;m.u=Date.now();
+    smsg.set(id,d.bad?`Some parts could not be re-cut and were left as they were.${d.err?' '+d.err:''}`:`Done. The subtitles are now ${m.lines.length} full sentences.`);
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}clearTimeout(syncT);syncT=setTimeout(()=>sync(),4000)}}
+function refreshMat(id){if(view==='material'&&mat&&mat.id===id){mat=db.materials.find(x=>x.id===id)||mat;const y=scrollY;renderMat();window.scrollTo(0,y)}else if(view==='library')renderLib();else if(view==='today')renderToday()}
+function smoothHTML(m){const j=sjobs.get(m.id),s=smsg.get(m.id);if(!m.lines.length||jobs.has(m))return'';
+  if(j)return`<p class="card" role="status">Gemini is joining the subtitles into full sentences${j.n>1?` (part ${Math.min(j.k+1,j.n)} of ${j.n})`:''}. You can keep practising.</p>`;
+  const t=s==='key'?'<p class="mute" style="margin:0 0 8px">Save your Gemini key first. <button class="link ok" data-go="settings">Open Settings</button></p>':s?`<p class="mute" role="status" style="margin:0 0 8px">${esc(s)}</p>`:'';
+  return t+(m.ai?'':'<button class="btn" id="mSmooth" style="width:100%">Smooth into full sentences</button>')}
 let view='today',mat=null,idx=0,player=null,ready=false,loop=true,rate=1,turn=false,editT=false,editN=false,revealed=false,hideSub=(()=>{try{return localStorage.getItem('shadowing.hide')==='1'}catch(e){return false}})(),timer=null,rec=null,recUrl=null;
 
 function show(v){const changed=view!==v;view=v;setCover();if(v!=='practice')revMode=false;
@@ -362,6 +427,7 @@ function goLine(d){
 function startRev(list,free){revFree=!!free;rq=list.slice();rpos=0;if(!rq.length)return;revMode=true;openRev()}
 function openRev(){const x=rq[rpos];mat=x.m;idx=x.i;revealed=false;editN=false;editT=false;recUrl=null;renderPrac(true)}
 function renderToday(){
+  applySmooth();
   tidyAll();
   const st=revStats(),streak=db.streak||0,n=st.q.length,all=st.done+n;
   const box=n?`<div class="card" style="padding:20px"><div style="font-size:44px;font-weight:700;line-height:1">${n}</div><div style="font-size:17px;margin-top:6px">${n===1?'sentence':'sentences'} to review today</div><div class="mute" style="font-size:14px;margin-top:4px">About ${Math.max(1,Math.round(n*0.75))} min · limit ${LIMIT} a day</div>
@@ -380,6 +446,7 @@ function renderToday(){
 }
 function whenTxt(d){return d<1?'again now':d===1?'tomorrow':d<30?`in ${d} days`:`in ${Math.round(d/30)} mo`}
 function renderLib(){
+  applySmooth();
   tidyAll();
   $('v-library').innerHTML=`<h1>Library</h1>${db.materials.length?'':'<p class="mute">No videos yet.</p>'}
   ${db.materials.map((m,k)=>`<button class="card" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left" data-m="${k}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/mqdefault.jpg" alt="" loading="lazy" style="width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000"><span style="min-width:0"><b style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(m.title)}</b><span class="mute">${lesson(m)?'<b class="ok">Learn</b> · ':''}${jobs.has(m)?'Writing subtitles...':m.lines.length+' sentences'} · ${m.lines.filter(l=>l.star).length} starred</span></span></button>`).join('')}`;
@@ -423,6 +490,7 @@ function bindLearn(){const v=$('v-material');
   v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const k=+b.dataset.open;setSeg(seg===k?-1:k);renderMat();if(seg>=0)toSeg();v.querySelector(`[data-open="${k}"]`).focus({preventScroll:true})});
   v.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const[k,x,y]=b.dataset.play.split(',');playSeg(k,+x,+y)})}
 function renderMat(){
+  applySmooth();
   if(!mat)return show('library');
   $('ph').innerHTML=`<button class="link" data-go="library">‹ Library</button><h2>${esc(mat.title)}</h2>`;
   const L=lesson(mat),on=L&&learn;
@@ -430,12 +498,14 @@ function renderMat(){
   <div class="row" style="justify-content:space-between"><b>Sentences (${mat.lines.length})</b><button class="btn${starOnly?' on':''}" id="mStarF" style="min-height:40px;display:flex;align-items:center;gap:6px;padding:0 12px"><span style="color:var(--star);display:flex">${STAR}</span> Starred only (${mat.lines.filter(l=>l.star).length})</button></div>
   ${starOnly&&!mat.lines.some(l=>l.star)?'<p class="mute">No starred sentences yet. Tap the star on a line to add it.</p>':''}
   ${jobs.has(mat)?`<p class="card" id="gProg">Gemini is listening to the video and writing subtitles...</p>`:mat.lines.length?'':`<p class="card" style="color:var(--hardink)">${esc(lastErr||'No subtitles yet. Use the button below to write them with Gemini, or paste a transcript.')}</p>`}
+  <div id="smoothBox" style="margin-top:10px">${smoothHTML(mat)}</div>
   <div style="margin-top:8px">${mat.lines.map((l,i)=>lineHTML(l,i,starOnly&&!l.star)).join('')}</div>
   <details class="card" style="margin-top:16px" ${mat.lines.length?'':'open'}><summary>Fix timing, edit subtitles or delete video</summary>
   <b>Timing off?</b><p class="mute">Move every line earlier or later at once.</p>
   <div class="row"><button class="btn" data-sh="-1">−1s</button><button class="btn" data-sh="-0.5">−0.5s</button><button class="btn" data-sh="0.5">+0.5s</button><button class="btn" data-sh="1">+1s</button></div>
   <label for="eSubs">Paste subtitles (replaces the list, keeps stars and notes where times match)</label><textarea id="eSubs" rows="5"></textarea>
   <button class="pri" id="eSave">Replace subtitles</button>
+  ${mat.ai&&!sjobs.has(mat.id)?'<button class="btn" id="mSmooth" style="margin-top:12px;width:100%">Smooth into full sentences again</button>':''}
   ${mat.pre?'<button class="btn" id="eRaw" style="margin-top:12px;width:100%">Go back to the original caption lines</button><p class="mute">Lines were re-cut into full sentences. Going back restores the stars and notes from before that.</p>':''}
   <button class="btn" id="eGem" style="margin-top:12px;width:100%">Write subtitles with Gemini</button><p class="mute" id="eMsg"></p>
   <button class="btn" id="eDel" style="margin-top:12px;width:100%">Delete this video</button></details>`}`;
@@ -445,8 +515,9 @@ function renderMat(){
   $('v-material').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const l=mat.lines[+b.dataset.s];l.star=!l.star;save();renderMat()});
   if(on)return;
   $('mStarF').onclick=()=>{starOnly=!starOnly;renderMat()};
-  $('eSave').onclick=()=>{const raw=parseSubs($('eSubs').value);if(!raw.length)return;const n=tidyLines(raw)||raw,old=new Map(mat.lines.flatMap(l=>[[l.text,l],[l.start,l]]));n.forEach(x=>{const o=old.get(x.text)||old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});mat.lines=n;mat.tv=2;if(n!==raw)mat.pre=raw;else delete mat.pre;save();renderMat()};
-  $('eRaw')&&($('eRaw').onclick=()=>{mat.lines=mat.pre;delete mat.pre;mat.tv=2;save();renderMat()});
+  $('mSmooth')&&($('mSmooth').onclick=()=>smooth(mat.id));
+  $('eSave').onclick=()=>{const raw=parseSubs($('eSubs').value);if(!raw.length)return;const n=tidyLines(raw)||raw,old=new Map(mat.lines.flatMap(l=>[[l.text,l],[l.start,l]]));n.forEach(x=>{const o=old.get(x.text)||old.get(x.start);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});mat.lines=n;mat.tv=3;if(n!==raw)mat.pre=raw;else delete mat.pre;delete mat.ai;save();smooth(mat.id,true);renderMat()};
+  $('eRaw')&&($('eRaw').onclick=()=>{mat.lines=mat.pre;delete mat.pre;delete mat.ai;mat.tv=3;save();renderMat()});
   $('v-material').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const d=+b.dataset.sh;mat.lines.forEach(l=>{l.start=Math.max(0,+(l.start+d).toFixed(2));l.end=Math.max(l.start+0.5,+(l.end+d).toFixed(2))});save();renderMat();$('v-material').querySelector('details').open=true});
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
@@ -515,7 +586,7 @@ function noteItem(o,bare){
 function noteBrief(t){const a=parseNote(t),w=a.filter(o=>o.w),x=a.filter(o=>!o.w).map(o=>o.text).join('\n');
   return(w.length?`<span class="nw">${w.map(o=>`<i>${esc(o.w)}</i>`).join('')}</span>`:'')+(x?`<span class="note" style="color:var(--mute)">${esc(x)}</span>`:'')}
 const dBusy=new Set();let dErr='';
-async function timed(url,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(url,{...opt,signal:ac.signal});return{ok:r.ok,j:await r.json().catch(()=>null)}}finally{clearTimeout(t)}}
+async function timed(url,opt,ms=20000){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,{...opt,signal:ac.signal});return{ok:r.ok,status:r.status,j:await r.json().catch(()=>null)}}finally{clearTimeout(t)}}
 let gErr='';
 // The dictionary lists phrases by their base verb: hanging around -> hang around
 function lookups(w){w=w.toLowerCase();const[a,...z]=w.split(' ');if(!z.length)return[w];const b=a.replace(/(ing|ed|es|s)$/,''),c=b===a||b.length<2?[a]:[a,b,b+'e',b.replace(/(.)\1$/,'$1')];return[...new Set(c)].map(x=>[x,...z].join(' '))}
@@ -708,7 +779,7 @@ $('addForm').onsubmit=async e=>{e.preventDefault();
   lastErr='';if(!lines.length&&!getKey())lastErr='No subtitles: save a Gemini key in Settings, or paste a transcript below.';
   const m={id,title:title||'YouTube video '+id,lines,added:Date.now(),u:Date.now()};tidyMat(m);
   if(!lines.length&&getKey())runGemini(m);
-  db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();
+  db.materials.unshift(m);save();e.target.reset();mat=m;show('material');renderMat();smooth(m.id,true);
 };
 $('gKey').value=getKey()?'••••••••':'';
 $('gSave').onclick=()=>{const v=$('gKey').value.trim();if(!v||v.startsWith('••')){$('gMsg').textContent='Paste a key first.';return}try{localStorage.setItem(KKEY,v);$('gKey').value='••••••••';$('gMsg').textContent='Key saved on this device.'}catch(e){$('gMsg').textContent='Could not save on this browser.'}};
@@ -718,9 +789,9 @@ function importHash(){
   const h=location.hash;if(!h.startsWith('#import='))return false;
   try{const d=JSON.parse(decodeURIComponent(h.slice(8)));history.replaceState(null,'',location.pathname);
     let lines=Array.isArray(d.segs)&&d.segs.length?d.segs.map(x=>({start:x.s,end:x.e>x.s?x.e:x.s+3,text:x.t,star:false,note:'',level:0,due:''})):parseSubs(d.text);let m=db.materials.find(x=>x.id===d.id);
-    if(m){if(lines.length){tidyMat(m);const raw=lines;lines=tidyLines(raw)||raw;m.tv=2;if(lines!==raw)m.pre=raw;else delete m.pre;const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};tidyMat(m);db.materials.unshift(m)}
+    if(m){if(lines.length){tidyMat(m);const raw=lines;lines=tidyLines(raw)||raw;m.tv=3;if(lines!==raw)m.pre=raw;else delete m.pre;const old=new Map(m.lines.map(l=>[l.text,l]));lines.forEach(x=>{const o=old.get(x.text);if(o){x.star=o.star;x.note=o.note;x.level=o.level;x.due=o.due;x.iv=o.iv;x.ef=o.ef;x.sd=o.sd;x.rv=o.rv;x.dt=o.dt}});m.lines=lines}}else{m={id:d.id,title:d.title||'YouTube video '+d.id,lines,added:Date.now(),u:Date.now()};tidyMat(m);db.materials.unshift(m)}
     lastErr=lines.length?'':'The transcript came in empty. Try again with Show transcript open.';
-    save();mat=m;show('material');renderMat();return true}catch(e){return false}
+    if(lines.length)delete m.ai;save();mat=m;show('material');renderMat();if(lines.length)smooth(m.id,true);return true}catch(e){return false}
 }
 addEventListener('hashchange',importHash);
 $('aLink').oninput=e=>e.target.setCustomValidity('');
@@ -730,7 +801,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v39';
+const APPV='v40';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
