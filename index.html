@@ -407,7 +407,7 @@ function renderMat(){
   $('eGem').onclick=()=>{if(!getKey()){$('eMsg').textContent='Save your Gemini key in Settings first.';return}if(!jobs.has(mat)){runGemini(mat);renderMat()}};
   let armed=false;$('eDel').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}db.deleted=db.deleted||{};db.deleted[mat.id]=Date.now();db.materials=db.materials.filter(m=>m!==mat);save();mat=null;show('library');renderLib()};
 }
-let dict=false,dpref=ls('shadowing.dict')==='1',dkey='',dtyped='',dhint=false,dres=null,dsel=-1,heard=true,tryN=0;
+let dict=false,dpref=ls('shadowing.dict')==='1',dkey='',dtyped='',dhint=false,dres=null,dsel=null,heard=true,tryN=0;
 const DX={gonna:'going to',wanna:'want to',gotta:'got to',kinda:'kind of',sorta:'sort of',dunno:'do not know',"'cause":'because',cause:'because',cuz:'because',"'em":'them',"'til":'until',til:'until',till:'until',"can't":'can not',cannot:'can not',"won't":'will not',"let's":'let us',ok:'okay',"i'm":'i am',im:'i am',ive:'i have',dont:'do not',didnt:'did not',doesnt:'does not',isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',cant:'can not',wont:'will not',wouldnt:'would not',couldnt:'could not',shouldnt:'should not',havent:'have not',hasnt:'has not',hadnt:'had not',youre:'you are',theyre:'they are',youll:'you will',theyll:'they will',youve:'you have',theyve:'they have',its:'it is',thats:'that is',whats:'what is',hes:'he is',shes:'she is',theres:'there is',0:'zero',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten',11:'eleven',12:'twelve'};
 function dWords(t){return t.toLowerCase().replace(/[’‘]/g,"'").split(/[-–—]+/).flatMap(w=>{w=w.replace(/[^\p{L}\p{N}']/gu,'');if(!Object.hasOwn(DX,w))w=w.replace(/^'+|'+$/g,'');
   if(Object.hasOwn(DX,w))return DX[w].split(' ');
@@ -432,24 +432,33 @@ function dToggle(){
   let t=0;try{t=player.getCurrentTime()}catch(e){}
   if(heard===true&&t>l.start&&t<l.end-0.1){player.playVideo();follow()}else playLine()}
 function setCover(){$('cover').classList.toggle('hid',!(view==='practice'&&dict&&!dres&&heard!==null))}
-function wordPanel(l,w,sub){return `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${esc(sub)}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dBusy.has(mat.id+l.start+w)?'Looking it up...':dNoted(l,w)?'Added to note':'Add to note'}</button></div>${(e=>e?noteItem(e,true):'')(parseNote(l.note).find(x=>x.mean&&x.w?.toLowerCase()===w.toLowerCase()))}${dErr?`<p class="mute" style="margin:8px 0 0">${esc(dErr)}</p>`:''}</div>`}
-let ssel=-1;
-function tapText(l){return l.text.split(/\s+/).filter(Boolean).map((t,i)=>{const w=dClean(t);return /[\p{L}\p{N}]/u.test(w)?`<span class="tw${i===ssel?' sel':''}${dNoted(l,w)?' has':''}" role="button" tabindex="0" data-sw="${i}">${esc(t)}</span>`:esc(t)}).join(' ')}
+function wordPanel(l,w,sub){return `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px"><b style="font-size:19px">${esc(w)}</b> <span class="mute">${esc(sub)}</span><div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="link ok" style="display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/search/direct/?datasetsearch=english-chinese-traditional&amp;q=${encodeURIComponent(w)}">Look it up in Cambridge</a><button class="link ok" id="dNote">${dBusy.has(mat.id+l.start+w)?'Looking it up...':dNoted(l,w)?'Added to note':'Add to note'}</button></div>${w.includes(' ')||dNoted(l,w)?'':'<p class="mute" style="margin:0;font-size:13px">For a phrase, tap the word next to it too.</p>'}${(e=>e?noteItem(e,true):'')(parseNote(l.note).find(x=>x.mean&&x.w?.toLowerCase()===w.toLowerCase()))}${dErr?`<p class="mute" style="margin:8px 0 0">${esc(dErr)}</p>`:''}</div>`}
+let ssel=null;
+// A selection is a range of words. A neighbour of the range extends it, its edges shrink it, any other word starts again.
+function grow(s,i){if(!s)return[i,i];const[a,b]=s;if(a===b&&i===a)return null;
+  if(b-a<5){if(i===a-1)return[i,b];if(i===b+1)return[a,i]}
+  if(a!==b){if(i===a)return[a+1,b];if(i===b)return[a,b-1]}
+  return[i,i]}
+const inSel=(s,i)=>!!s&&i>=s[0]&&i<=s[1],phrase=(t,s)=>s?t.slice(s[0],s[1]+1).map(dClean).filter(Boolean).join(' '):'',sWords=l=>l.text.split(/\s+/).filter(Boolean);
+// Which words of a list belong to a word or phrase in the note
+function noted(l,t){const c=t.map(x=>dClean(x).toLowerCase()),h=new Set();
+  parseNote(l.note).forEach(o=>{if(!o.w||!o.mean)return;const q=o.w.toLowerCase().split(' ');for(let i=0;i+q.length<=c.length;i++)if(q.every((x,j)=>x===c[i+j]))q.forEach((_,j)=>h.add(i+j))});return h}
+function tapText(l){const t=sWords(l),h=noted(l,t);return t.map((x,i)=>/[\p{L}\p{N}]/u.test(x)?`<span class="tw${inSel(ssel,i)?' sel':''}${h.has(i)?' has':''}" role="button" tabindex="0" data-sw="${i}">${esc(x)}</span>`:esc(x)).join(' ')}
 function dictHTML(l){
   if(!dres)return`<div class="card"><label for="dIn" style="margin-top:0;font-size:15px">Type what you hear</label><textarea id="dIn" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${esc(dtyped)}</textarea>
     ${dhint?`<p id="dHintT">${esc(dToks(l.text).map(t=>{let f=true;return t.replace(/[\p{L}\p{N}']/gu,c=>{if(f){f=false;return c}return'_'})}).join(' '))}</p>`:''}
     <div class="two"><button class="btn" id="dTog">${dPlaying()?'Pause':'Play'}</button><button class="btn" id="dPlay">From the start</button><button class="btn${rate<1?' on':''}" id="dRate">Speed ${rate}×</button><button class="btn${dhint?' on':''}" id="dHint" aria-pressed="${dhint}">First letters</button><button class="pri" id="dCheck" style="grid-column:1/-1">Check</button></div>
     <p class="mute" style="margin:10px 0 0">Enter checks. Esc pauses or plays. Shift + Enter starts the line again.</p></div>`;
-  const r=dres,o=r.out[dsel],s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=o?dClean(o.t):'';
+  const r=dres,o=dsel&&dsel[0]===dsel[1]?r.out[dsel[0]]:null,s=a=>a.length?` <s>${esc(a.join(' '))}</s>`:'',w=phrase(r.out.map(x=>x.t),dsel);
   return`<div class="card"><p style="font-weight:600;margin:0 0 8px" aria-live="polite">${r.all?'<span class="ok">✓ You caught every word</span>':r.right===r.total?'Every word is there, plus some extra ones.':`${r.right} of ${r.total} words. Tap a missed word to look it up.`}</p>
-    <p id="dAns">${r.out.map((x,i)=>(x.ok?esc(x.t):`<button data-w="${i}" class="${i===dsel?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
-    ${o?wordPanel(l,w,o.typed.length?'You typed: '+o.typed.join(' '):'You missed this word'):''}
+    <p id="dAns">${r.out.map((x,i)=>(x.ok?`<span class="tw${inSel(dsel,i)?' sel':''}" role="button" tabindex="0" data-w="${i}">${esc(x.t)}</span>`:`<button data-w="${i}" class="${inSel(dsel,i)?'sel':''}">${esc(x.t)}</button>`)+s(x.typed)).join(' ')}${s(r.extra)}</p>
+    ${w?wordPanel(l,w,!o||o.ok?'':o.typed.length?'You typed: '+o.typed.join(' '):'You missed this word'):''}
     <div class="two"><button class="btn" id="dAgain">Type it again</button><button class="pri" id="dShadow">Shadow it</button></div></div>`}
 const dClean=t=>t.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
 const dNoted=(l,w)=>(l.note||'').split('\n').some(x=>x.toLowerCase().startsWith(w.toLowerCase()+': '));
 function parseNote(t){
   const out=[];for(const x of String(t||'').split('\n')){const last=out.at(-1);let m;
-    if(m=x.match(/^([\p{L}\p{N}][\p{L}\p{N}'’-]*): (.+)$/u)){if(m[1]==='Missed')m[2].split(', ').forEach(w=>out.push({w,mean:''}));else{const p=m[2].match(/^\((\w[\w ]*)\) (.+)$/);out.push({w:m[1],pos:p?p[1]:'',mean:p?p[2]:m[2]})}}
+    if((m=x.match(/^(['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*(?: ['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*){0,5}): (.+)$/u))&&(!m[1].includes(' ')||/[\u4e00-\u9fff]|^\(\w[\w ]*\) /.test(m[2]))){if(m[1]==='Missed')m[2].split(', ').forEach(w=>out.push({w,mean:''}));else{const p=m[2].match(/^\((\w[\w ]*)\) (.+)$/);out.push({w:m[1],pos:p?p[1]:'',mean:p?p[2]:m[2]})}}
     else if(last&&last.w&&!last.ex&&(m=x.match(/^例[：:]\s*(.+?)(?:（([^（）]*)）)?$/))){last.ex=m[1];last.tr=m[2]||''}
     else if(!x.trim()){if(last&&!last.w)last.text+='\n'}
     else if(last&&!last.w)last.text+='\n'+x;else out.push({text:x})}
@@ -464,10 +473,12 @@ function noteBrief(t){const a=parseNote(t),w=a.filter(o=>o.w),x=a.filter(o=>!o.w
 const dBusy=new Set();let dErr='';
 async function timed(url,opt){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(url,{...opt,signal:ac.signal});return{ok:r.ok,j:await r.json().catch(()=>null)}}finally{clearTimeout(t)}}
 let gErr='';
+// The dictionary lists phrases by their base verb: hanging around -> hang around
+function lookups(w){w=w.toLowerCase();const[a,...z]=w.split(' ');if(!z.length)return[w];const b=a.replace(/(ing|ed|es|s)$/,''),c=b===a||b.length<2?[a]:[a,b,b+'e',b.replace(/(.)\1$/,'$1')];return[...new Set(c)].map(x=>[x,...z].join(' '))}
 async function explain(w,sentence,only){
   const key=getKey();gErr='';
   if(key){
-    const prompt='A Taiwanese learner of English missed a word while listening. Word: '+JSON.stringify(w)+'. Sentence: '+JSON.stringify(sentence)+'. Return only JSON: {"meaning": the meaning of the word as used in this sentence, in Traditional Chinese (Taiwan), under 20 characters, plus a short usage remark in Chinese if it is formal, slang or part of a fixed phrase; "example": one new, natural, everyday spoken English sentence using the word with the same meaning, under 15 words; "example_zh": its Traditional Chinese translation}.';
+    const ph=w.includes(' '),prompt='A Taiwanese learner of English wants to learn a '+(ph?'phrase':'word')+' from a sentence. '+(ph?'Phrase: ':'Word: ')+JSON.stringify(w)+'. Sentence: '+JSON.stringify(sentence)+(ph?'. Treat the phrase as one unit, for example a phrasal verb or idiom, and use it in the example in exactly this form, with "word" below meaning the whole phrase':'')+'. Return only JSON: {"meaning": the meaning of the word as used in this sentence, in Traditional Chinese (Taiwan), under 20 characters, plus a short usage remark in Chinese if it is formal, slang or part of a fixed phrase; "example": one new, natural, everyday spoken English sentence using the word with the same meaning, under 15 words; "example_zh": its Traditional Chinese translation}.';
     for(const m of[...MODELS,MODELS[0]])try{
       const{ok,j}=await timed('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.3}})});
       if(!ok){const c=j?.error?.code;if(c===401||c===403||/api key/i.test(j?.error?.message||'')){gErr='Gemini did not accept the key saved on this device. Check it in Settings.';break}
@@ -478,7 +489,7 @@ async function explain(w,sentence,only){
     gErr=gErr||'Gemini did not answer.';
   }
   if(only)return null;
-  try{const{ok,j}=await timed('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w.toLowerCase()));
+  for(const q of lookups(w))try{const{ok,j}=await timed('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(q));
     if(ok&&Array.isArray(j)){const ds=j.flatMap(e=>e.meanings||[]).flatMap(m=>(m.definitions||[]).map(d=>({...d,pos:m.partOfSpeech})));
       const d=ds.find(x=>x.example)||ds[0],ex=d&&(d.example||ds.find(x=>x.example&&x.pos===d.pos)?.example);if(d)return{text:w+': ('+d.pos+') '+d.definition+(ex?'\n例：'+ex:''),zh:false}}}catch(e){}
   return null}
@@ -495,7 +506,7 @@ async function fillNotes(force){
     if(here()&&editN)break;
     const m=db.materials.find(x=>x.id===id),l=m&&m.lines.find(x=>x.start===start);if(!l)break;
     const a=l.note.split('\n'),i=a.findIndex(x=>x.startsWith(w+': ('));if(i<0)continue;
-    a.splice(i,/^例[：:]/.test(a[i+1]||'')?2:1,g.text);l.note=a.join('\n');m.u=Date.now();save()}
+    a.splice(i,/^例[：:]/.test(a[i+1]||'')?2:1,g.text);l.note=a.join('\n');if(here())dErr='';m.u=Date.now();save()}
   fBusy='';draw();if(!here())fillNotes()}
 async function noteWord(id,start,w){
   const k=id+start+w;if(dBusy.has(k))return;
@@ -516,15 +527,14 @@ async function noteWord(id,start,w){
 function bindDict(){
   const cur=()=>mat.lines[idx],foc=()=>{const t=$('dIn');if(t&&matchMedia('(hover:hover)').matches){t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}};
   const pref=v=>{dpref=v;ls('shadowing.dict',v?'1':'0')};
-  const fresh=()=>{dErr='';dtyped='';dres=null;dsel=-1;dhint=false};
+  const fresh=()=>{dErr='';dtyped='';dres=null;dsel=null;dhint=false};
   $('tD').onclick=()=>{if(dict)return;pref(true);dict=true;fresh();renderPrac();playLine();foc()};
   $('tS').onclick=()=>{if(!dict)return;pref(false);dict=false;renderPrac();playLine()};
   if(!dict){
-    const W=i=>dClean(cur().text.split(/\s+/).filter(Boolean)[i]||'');
-    $('v-practice').querySelectorAll('[data-sw]').forEach(b=>{b.onclick=()=>{const i=+b.dataset.sw;ssel=ssel===i?-1:i;dErr='';renderPrac()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick()}}});
-    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,W(ssel)));
+    $('v-practice').querySelectorAll('[data-sw]').forEach(b=>{b.onclick=()=>{ssel=grow(ssel,+b.dataset.sw);dErr='';renderPrac()};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick()}}});
+    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,phrase(sWords(cur()),ssel)));
     return}
-  const check=()=>{if(!dtyped.trim()){$('dIn').focus();return}const l=cur();dres=grade(l.text,dtyped);dsel=-1;if(dres.all&&!l.dt){l.dt=1;save()}renderPrac()};
+  const check=()=>{if(!dtyped.trim()){$('dIn').focus();return}const l=cur();dres=grade(l.text,dtyped);dsel=null;if(dres.all&&!l.dt){l.dt=1;save()}renderPrac()};
   if(!dres){
     $('dIn').oninput=e=>{dtyped=e.target.value};
     $('dIn').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.shiftKey?playLine():check()}else if(e.key==='Escape'&&!e.isComposing){e.preventDefault();dToggle()}};
@@ -532,8 +542,9 @@ function bindDict(){
     $('dRate').onclick=()=>{$('pRate').onclick();playLine();foc()};
     $('dHint').onclick=()=>{dhint=!dhint;renderPrac();foc()};
   }else{
-    $('dAns').onclick=e=>{const b=e.target.closest('[data-w]');if(b){dsel=+b.dataset.w;dErr='';renderPrac()}};
-    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,dClean(dres.out[dsel].t)));
+    $('dAns').onclick=e=>{const b=e.target.closest('[data-w]');if(b){dsel=grow(dsel,+b.dataset.w);dErr='';renderPrac()}};
+    $('dAns').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('span[data-w]')){e.preventDefault();e.target.click()}};
+    $('dNote')&&($('dNote').onclick=()=>noteWord(mat.id,cur().start,phrase(dres.out.map(x=>x.t),dsel)));
     $('dAgain').onclick=()=>{fresh();renderPrac();playLine();foc()};
     $('dShadow').onclick=()=>{dict=false;revealed=true;renderPrac();playLine()};
   }
@@ -542,7 +553,7 @@ function bindDict(){
 function renderPrac(play){
   if(!mat||!mat.lines[idx])return show('library');
   const l=mat.lines[idx];
-  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;ssel=-1;dErr='';dtyped='';dres=null;dsel=-1;dhint=false}}
+  {const k=mat.id+':'+l.start;if(play||k!==dkey){if(play)dict=dpref&&!l.dt;dkey=k;ssel=null;dErr='';dtyped='';dres=null;dsel=null;dhint=false}}
   const hid=(hideSub||revMode)&&!revealed;
   $('ph').innerHTML=revMode?`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left">‹ Today</button><span class="mute" style="flex:none">${revFree?'Practice round · ':''}${rpos+1} of ${rq.length}</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:6px"><div style="width:${Math.round(rpos/rq.length*100)}%;height:100%;background:var(--acc)"></div></div>`
   :`<div class="row" style="justify-content:space-between"><button class="link" id="pBack" style="flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">‹ ${esc(mat.title)}</button><span class="mute" style="flex:none">Line ${idx+1} of ${mat.lines.length}</span></div>`;
@@ -550,8 +561,8 @@ function renderPrac(play){
   $('v-practice').innerHTML=`<div class="tabs" role="group" aria-label="Practice step"><button id="tD" class="${dict?'on':''}" aria-pressed="${dict}">Dictate${l.dt?' <span class="ok" aria-label="done">✓</span>':''}</button><button id="tS" class="${dict?'':'on'}" aria-pressed="${!dict}">Shadow</button></div>
   ${dict?dictHTML(l):''}
   <div class="sh card line${l.star?' starred':''}">${hid?`<button class="txt big" id="pReveal" style="color:var(--mute);font-size:16px">${revMode?'Listen and say it out loud. Tap to show':'Subtitle hidden. Tap to show'}</button>`:`<div class="txt big">${tapText(l)}</div>`}<button class="star" id="pHide" aria-label="${hideSub?'Show subtitles':'Hide subtitles'}" aria-pressed="${hideSub}" style="${hideSub?'color:var(--acc)':''}">${hideSub?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button><button class="star" id="pStar" aria-label="${l.star?'Unstar':'Star'} this sentence">${l.star?STAR:STAR0}</button></div>
-  ${!dict&&!hid&&ssel>=0?`<div class="card" id="sWord">${wordPanel(l,dClean(l.text.split(/\s+/).filter(Boolean)[ssel]||''),'')}</div>`:''}
-  ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><p class="mute" style="margin:14px 0 8px">Sentence cut in the wrong place?</p><div class="row"><button class="btn" id="pJoinP" ${idx?'':'disabled'}>Join previous</button><button class="btn" id="pJoinN" ${idx<mat.lines.length-1?'':'disabled'}>Join next</button></div>${(w=>!dict&&!hid&&ssel>=0&&ssel<w.length-1?`<button class="btn" id="pSplit" style="width:100%;margin-top:8px">Split after “${esc(dClean(w[ssel]))}”</button>`:'<p class="mute" style="margin:8px 0 0;font-size:13px">To split, tap the last word of the first part in the subtitle.</p>')(l.text.split(/\s+/).filter(Boolean))}<button class="btn" id="pEditDone" style="width:100%;margin-top:14px">Done</button></div>`:''}
+  ${!dict&&!hid&&ssel?`<div class="card" id="sWord">${wordPanel(l,phrase(sWords(l),ssel),'')}</div>`:''}
+  ${editT?`<div class="card" style="padding:10px"><p class="mute" style="margin:0 0 8px">This line: ${l.start.toFixed(1)}s to ${l.end.toFixed(1)}s</p><div class="row" style="margin-bottom:8px"><span class="mute" style="flex:none;width:3em">Start</span><button class="btn" data-n="s,-0.5">−0.5s</button><button class="btn" data-n="s,0.5">+0.5s</button></div><div class="row"><span class="mute" style="flex:none;width:3em">End</span><button class="btn" data-n="e,-0.5">−0.5s</button><button class="btn" data-n="e,0.5">+0.5s</button></div><p class="mute" style="margin:14px 0 8px">Sentence cut in the wrong place?</p><div class="row"><button class="btn" id="pJoinP" ${idx?'':'disabled'}>Join previous</button><button class="btn" id="pJoinN" ${idx<mat.lines.length-1?'':'disabled'}>Join next</button></div>${(w=>!dict&&!hid&&ssel&&ssel[1]<w.length-1?`<button class="btn" id="pSplit" style="width:100%;margin-top:8px">Split after “${esc(dClean(w[ssel[1]]))}”</button>`:'<p class="mute" style="margin:8px 0 0;font-size:13px">To split, tap the last word of the first part in the subtitle.</p>')(l.text.split(/\s+/).filter(Boolean))}<button class="btn" id="pEditDone" style="width:100%;margin-top:14px">Done</button></div>`:''}
   <div class="sh row ctl"><button class="btn${loop?' on':''}" id="pLoop" aria-pressed="${loop}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</button><button class="btn${rate<1?' on':''}" id="pRate" aria-label="Playback speed">Speed ${rate}×</button><button class="btn${turn?' on':''}" id="pTurn" aria-pressed="${turn}">My turn</button></div>
   ${turn?'<p class="sh mute">My turn: plays the line once, then pauses so you can repeat it out loud, then plays again.</p>':''}
   <div class="sh row ctl" style="margin-top:8px"><button class="btn" id="pPlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></svg>Play line</button><button class="btn" id="pRec">${rec?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>Stop':'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Record me'}</button><button class="btn" id="pMine" ${recUrl?'':'disabled'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>Play mine</button></div>
@@ -577,7 +588,7 @@ function renderPrac(play){
   $('pRec').onclick=toggleRec;
   $('pHide').onclick=()=>{hideSub=!hideSub;revealed=false;try{localStorage.setItem('shadowing.hide',hideSub?'1':'0')}catch(e){}renderPrac()};
   $('pReveal')&&($('pReveal').onclick=()=>{revealed=true;renderPrac()});
-  $('pJoinP')&&($('pJoinP').onclick=()=>recut(idx-1),$('pJoinN').onclick=()=>recut(idx));$('pSplit')&&($('pSplit').onclick=()=>recut(idx,ssel));
+  $('pJoinP')&&($('pJoinP').onclick=()=>recut(idx-1),$('pJoinN').onclick=()=>recut(idx));$('pSplit')&&($('pSplit').onclick=()=>recut(idx,ssel[1]));
   $('pEdit').onclick=()=>{editT=!editT;renderPrac()};$('pEditDone')&&($('pEditDone').onclick=()=>{editT=false;renderPrac()});
   $('v-practice').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.n.split(',');if(k==='s')l.start=Math.max(0,Math.min(l.end-0.5,+(l.start+ +d).toFixed(1)));else l.end=Math.max(l.start+0.5,+(l.end+ +d).toFixed(1));save();renderPrac()});
   $('pMine').onclick=()=>{if(recUrl){try{player.pauseVideo()}catch(e){}new Audio(recUrl).play().catch(()=>{})}};
@@ -675,7 +686,7 @@ $('bRestore').onclick=()=>{const t=$('bText');if(t.classList.contains('hid')||!t
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){stop();show(g.dataset.go);render()}});
 tidyAll();
 if(!importHash()){show('today');renderToday()}
-const APPV='v37';
+const APPV='v38';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('upd')){const b=document.createElement('button');b.id='upd';b.className='pri';b.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;width:auto;z-index:9;max-width:528px;margin:0 auto';b.textContent='New version available: tap to update';b.onclick=()=>location.replace(location.pathname+'?v='+m[1]);document.body.appendChild(b)}}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 $('sTok').value=ls(TKEY)?'••••••••':'';
